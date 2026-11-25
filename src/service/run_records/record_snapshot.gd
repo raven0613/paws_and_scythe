@@ -3,12 +3,14 @@ extends RefCounted
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
+const ItemMarket = preload("res://src/service/shop/item_market.gd")
 
 static func capture(game: RefCounted, phase: String) -> Dictionary:
 	var board: Array = []
 	for cell in game.board:
 		board.append({"cell": cell, "card": game.board[cell]})
 	var offers: Array = []
+	var item_offers: Array = []
 	if phase == "shop":
 		for slot in game.shop.offers.size():
 			var id: String = game.shop.offers[slot]
@@ -16,6 +18,11 @@ static func capture(game: RefCounted, phase: String) -> Dictionary:
 				"price": Market.price(id) if id != "" else 0,
 				"rarity": Catalog.CARDS[id].rarity if id != "" else "",
 				"can_buy": game.can_buy(slot)})
+		for slot in game.shop.item_offers.size():
+			var item: Dictionary = game.shop.item_offers[slot]
+			item_offers.append({"slot": slot, "kind": item.get("kind", ""), "id": item.get("id", ""),
+				"price": 0 if item.is_empty() else ItemMarket.price(item),
+				"can_buy": game.can_buy_item(slot, false), "can_buy_and_use": game.can_buy_item(slot, true)})
 	var rules := {}
 	for id in game.cats.ids:
 		if Catalog.CARDS[id].has("rules"):
@@ -32,7 +39,8 @@ static func capture(game: RefCounted, phase: String) -> Dictionary:
 		"hand": game.hand, "played": game.played, "history": game.history,
 		"draw_pile_count": game.deck.draw_pile.size(), "discard_pile": game.deck.discard_pile,
 		"deck_rng_state": str(game.deck.rng.state),
-		"shop_rng_state": str(game.shop.rng.state), "offers": offers,
+		"shop_rng_state": str(game.shop.rng.state), "offers": offers, "item_offers": item_offers,
+		"items": game.items, "hand_bonuses": game.hand_bonuses,
 		"rerolls": game.shop.rerolls if phase == "shop" else 0,
 		"reroll_cost": game.shop.reroll_cost() if phase == "shop" else 0,
 		"reward": game.reward,

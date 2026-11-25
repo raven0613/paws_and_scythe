@@ -35,7 +35,7 @@ script = ExtResource("2_box")
 section = 0
 
 [node name="item_box" type="Panel" parent="."]
-editor_description = "轉換牌／任務單／貓點心區，目前為空格，格數由 shop_config.gd 設定。"
+editor_description = "轉換牌／任務單／貓點心區，依機率上架貓點心，格數與機率由 shop_config.gd 設定。"
 layout_mode = 0
 offset_left = 595.0
 offset_top = 56.0

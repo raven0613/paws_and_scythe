@@ -1,6 +1,8 @@
 extends Control
 
 signal buy_requested(slot: int)
+signal item_buy_requested(slot: int)
+signal item_use_requested(slot: int)
 signal reroll_requested
 signal next_requested
 
@@ -8,12 +10,17 @@ const Config = preload("res://src/configs/shop/shop_view_config.gd")
 const Palette = preload("res://src/configs/ui/ui_palette.gd")
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
+const ItemMarket = preload("res://src/service/shop/item_market.gd")
 const Rules = preload("res://src/configs/shop/shop_config.gd")
 const BoxStyle = preload("res://src/scripts/ui/box_style.gd")
 const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
+const Slot = preload("res://src/scripts/shop/shop_slot.gd")
+const CatSlot = preload("res://src/scripts/shop/cat_slot.gd")
+const ItemSlot = preload("res://src/scripts/shop/item_slot.gd")
 
 @onready var _cat_box: Panel = $cat_box
-@onready var _boxes: Array = [$cat_box, $item_box, $pack_box, $action_box]
+@onready var _item_box: Panel = $item_box
+@onready var _boxes: Array = [_cat_box, _item_box, $pack_box, $action_box]
 @onready var _reroll: Button = $action_box/reroll
 @onready var _next: Button = $action_box/next
 @onready var _owned: Label = $action_box/owned
@@ -21,25 +28,28 @@ const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
 func _ready() -> void:
 	z_index = Config.LAYER
 	$shade.color = Palette.SHADE
-	_cat_box.build(Rules.CAT_SLOTS)
-	$item_box.build(Rules.ITEM_SLOTS)
-	$pack_box.build(Rules.PACK_SLOTS)
+	_cat_box.build(Rules.CAT_SLOTS, CatSlot)
+	_item_box.build(Rules.ITEM_SLOTS, ItemSlot)
+	$pack_box.build(Rules.PACK_SLOTS, Slot)
 	BoxStyle.apply_button(_reroll, Config.ACTION_BUTTON_SIZE)
 	BoxStyle.apply_button(_next, Config.ACTION_BUTTON_SIZE)
 	_next.text = Config.NEXT_TEXT
 	_owned.add_theme_font_size_override("font_size", Config.OWNED_SIZE)
 	_owned.add_theme_color_override("font_color", Palette.TEXT)
-	_cat_box.buy_pressed.connect(func(slot: int): buy_requested.emit(slot))
+	for index in _cat_box.slots.size():
+		_cat_box.slots[index].buy_pressed.connect(func(): buy_requested.emit(index))
+	for index in _item_box.slots.size():
+		_item_box.slots[index].buy_pressed.connect(func(): item_buy_requested.emit(index))
+		_item_box.slots[index].use_pressed.connect(func(): item_use_requested.emit(index))
 	_reroll.pressed.connect(func(): reroll_requested.emit())
 	_next.pressed.connect(func(): next_requested.emit())
 
 # 三區依序衝入並煞停，各區商品接著依序跳動，之後以波浪相位持續浮動。
 func open(game: RefCounted) -> void:
 	show()
-	_fill(game)
+	_fill_cats(game)
+	_fill_items(game)
 	refresh(game)
-	for slot in $item_box.slots + $pack_box.slots:
-		slot.show_empty()
 	$shade.modulate.a = 0.0
 	create_tween().tween_property($shade, "modulate:a", 1.0, Config.ENTER_DURATION)
 	var phase := 0.0
@@ -47,28 +57,40 @@ func open(game: RefCounted) -> void:
 		_boxes[index].enter(index * Config.ENTER_STAGGER, phase)
 		phase += _boxes[index].slots.size() * Config.IDLE_PHASE_STEP
 
-# 依目前金錢與持有數更新購買按鈕、重骰費用與持有張數。
+# 依目前金錢、持有數與牌型分數更新購買按鈕、價格、重骰費用與持有張數。
 func refresh(game: RefCounted) -> void:
 	for index in _cat_box.slots.size():
 		var id: String = game.shop.offers[index]
 		if not id.is_empty():
 			_cat_box.slots[index].set_purchase(Market.price(id), game.money >= Market.price(id), game.cats.is_full())
+	for index in _item_box.slots.size():
+		var item: Dictionary = game.shop.item_offers[index]
+		if not item.is_empty():
+			var price := ItemMarket.price(item)
+			_item_box.slots[index].update(item, game.hand_bonuses, price, game.money >= price, game.items_full())
 	_reroll.text = Config.REROLL_TEXT % game.shop.reroll_cost()
 	_reroll.disabled = not game.can_reroll()
 	_owned.text = Config.OWNED_TEXT % [game.cats.ids.size(), Catalog.MAX_EQUIPPED]
 
-func slot_center(slot: int) -> Vector2:
-	return _cat_box.slots[slot].card_rect().get_center()
+# 演出期間鎖定道具格並收起購買按鈕。
+func set_interaction_enabled(enabled: bool) -> void:
+	for slot in _item_box.slots:
+		slot.set_interaction_enabled(enabled)
+
+func cat_slot(slot: int) -> Control:
+	return _cat_box.slots[slot]
+
+func item_slot(slot: int) -> Control:
+	return _item_box.slots[slot]
 
 func reroll_center() -> Vector2:
 	return _reroll.get_global_rect().get_center()
 
-# 買下的卡片放大後沿弧線旋轉飛到 target，原格同時顯示已售出。
-func play_buy(slot: int, target: Rect2) -> void:
-	var source: Control = _cat_box.slots[slot]
-	var rect: Rect2 = source.card_rect()
+# 買下的商品放大後沿弧線旋轉飛到 target，原格同時顯示已售出。
+func play_buy(source: Control, target: Rect2) -> void:
+	var rect: Rect2 = source.good_rect()
 	var flyer := TextureRect.new()
-	flyer.texture = source.card_texture()
+	flyer.texture = source.good_texture()
 	flyer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	flyer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flyer.z_as_relative = false
@@ -77,13 +99,17 @@ func play_buy(slot: int, target: Rect2) -> void:
 	flyer.size = rect.size
 	flyer.pivot_offset = rect.size / 2
 	flyer.global_position = rect.position
-	source.show_sold()
-	PopBurst.play(self, source, Config.BUTTON_POP_SCALE, Config.POP)
+	play_sold(source)
 	var flight := create_tween()
 	flight.tween_property(flyer, "scale", Vector2.ONE * Config.LIFT_SCALE, Config.LIFT_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	flight.tween_method(_fly.bind(flyer, rect.position, target.position), 0.0, 1.0, Config.FLIGHT_DURATION)
 	await flight.finished
 	flyer.queue_free()
+
+# 售出的格子換成已售出並彈跳。
+func play_sold(source: Control) -> void:
+	source.show_sold()
+	PopBurst.play(self, source, Config.BUTTON_POP_SCALE, Config.POP)
 
 # 貓牌翻面收起，換上新貨後翻回並依序跳動，重骰按鈕同時彈跳。
 func play_reroll(game: RefCounted) -> void:
@@ -92,7 +118,7 @@ func play_reroll(game: RefCounted) -> void:
 	for slot in _cat_box.slots:
 		closing = slot.flip(true)
 	await closing.finished
-	_fill(game)
+	_fill_cats(game)
 	refresh(game)
 	var opening: Tween
 	for slot in _cat_box.slots:
@@ -108,13 +134,21 @@ func close() -> void:
 	await last.finished
 	hide()
 
-func _fill(game: RefCounted) -> void:
+func _fill_cats(game: RefCounted) -> void:
 	for index in _cat_box.slots.size():
 		var id: String = game.shop.offers[index]
 		if id.is_empty():
 			_cat_box.slots[index].show_sold()
 		else:
 			_cat_box.slots[index].show_offer(id, game.cat_state(), Market.price(id))
+
+# 沒有抽中品項的格子只顯示空卡位。
+func _fill_items(game: RefCounted) -> void:
+	for index in _item_box.slots.size():
+		if game.shop.item_offers[index].is_empty():
+			_item_box.slots[index].show_empty()
+		else:
+			_item_box.slots[index].show_offer()
 
 # 飛行以 Cubic In Out 沿高於兩端中點 FLIGHT_ARC 的弧線前進，途中旋轉一圈並從抬起尺寸縮回。
 func _fly(progress: float, flyer: Control, start: Vector2, end: Vector2) -> void:

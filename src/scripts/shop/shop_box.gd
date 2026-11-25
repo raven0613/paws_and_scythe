@@ -1,11 +1,8 @@
 extends Panel
 
-signal buy_pressed(slot: int)
-
 const Config = preload("res://src/configs/shop/shop_view_config.gd")
 const Palette = preload("res://src/configs/ui/ui_palette.gd")
 const BoxStyle = preload("res://src/scripts/ui/box_style.gd")
-const Slot = preload("res://src/scripts/shop/shop_slot.gd")
 
 # section 為 SECTION_TITLES 的索引，-1 表示不顯示標題。
 @export var section := -1
@@ -27,14 +24,13 @@ func _ready() -> void:
 		title.add_theme_color_override("font_color", Palette.TITLE)
 		add_child(title)
 
-# 建立 count 個商品格，水平置中排列。
-func build(count: int) -> void:
+# 以 slot_script 建立 count 個商品格，水平置中排列。
+func build(count: int, slot_script: GDScript) -> void:
 	var width := count * Config.SLOT_SIZE.x + maxi(count - 1, 0) * Config.SLOT_GAP
 	for index in count:
-		var slot := Slot.new()
+		var slot: Control = slot_script.new()
 		slot.position = Vector2((size.x - width) / 2 + index * (Config.SLOT_SIZE.x + Config.SLOT_GAP), Config.SLOT_TOP)
 		add_child(slot)
-		slot.buy_pressed.connect(func(): buy_pressed.emit(index))
 		slots.append(slot)
 
 # 從下方衝入並帶傾角，衝過頭一點後煞回原位，落定時壓扁回彈，接著區內商品依序往上跳。

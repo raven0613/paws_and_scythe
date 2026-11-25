@@ -17,3 +17,5 @@ const TRACKPAD_ZOOM_SENSITIVITY = 0.08
 const TOUCH_TAP_DISTANCE = 12.0
 const GROUP_HOVER_SCALE = 1.07
 const GROUP_HOVER_DURATION = 0.14
+# 彈出在牌陣上方的介面加入此群組，所占範圍的滑鼠與觸控輸入由該介面接收。
+const POPUP_GROUP = &"board_popup"

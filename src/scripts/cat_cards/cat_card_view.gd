@@ -15,6 +15,7 @@ const CardTilt = preload("res://src/scripts/motion/card_tilt.gd")
 const HoverTilt = preload("res://src/service/motion/hover_tilt.gd")
 const Trade = preload("res://src/configs/cat_cards/cat_trade_config.gd")
 const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
+const Vanish = preload("res://src/scripts/motion/vanish.gd")
 const DragConfig = preload("res://src/configs/cat_card_area/cat_drag_config.gd")
 const Math = preload("res://src/service/playing_card/flight_math.gd")
 var cat_id := ""
@@ -151,15 +152,9 @@ func play_arrival() -> void:
 func hide_for_arrival() -> void:
 	_visual.scale = Vector2.ZERO
 
-# 賣出時先往上彈起放大，再旋轉縮小消失。
+# 賣出時彈起後旋轉縮小消失。
 func play_vanish() -> Tween:
-	_visual.pivot_offset = Config.CARD_SIZE / 2
-	var tween := create_tween()
-	tween.tween_property(_visual, "scale", Vector2.ONE * Trade.VANISH_LIFT_SCALE, Trade.VANISH_LIFT_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(_visual, "position:y", -Trade.VANISH_LIFT_HEIGHT, Trade.VANISH_LIFT_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(_visual, "scale", Vector2.ZERO, Trade.VANISH_SHRINK_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(_visual, "rotation", Trade.VANISH_SPIN, Trade.VANISH_SHRINK_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	return tween
+	return Vanish.play(self, _visual, Trade.VANISH)
 
 # 拖曳與吸入期間由拖曳演出控制卡片姿態與透視，Hover 傾斜暫停；落定後從平面卡面依滑鼠位置恢復傾斜。
 func set_carried(carried: bool) -> void:

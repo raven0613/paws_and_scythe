@@ -1,6 +1,6 @@
 extends RefCounted
 
-# 商店三區的格數；轉換牌／任務單／貓點心區與卡包區目前呈現空格。
+# 商店三區的格數；卡包區目前呈現空格。
 const CAT_SLOTS = 2
 const ITEM_SLOTS = 2
 const PACK_SLOTS = 2
@@ -10,7 +10,12 @@ const REROLL_STEP = 1
 # 每格獨立依權重抽稀有度；抽中的稀有度沒有可上架的貓牌時，依 RARITY_ORDER 先往低稀有度、再往高稀有度遞補。
 const RARITY_ORDER = ["R", "SR", "SSR"]
 const RARITY_WEIGHTS = {"R": 70, "SR": 25, "SSR": 5}
-# 賣價依稀有度；買價依每張貓牌各自設定。
+# 道具區每格獨立依 ITEM_WEIGHTS 抽出類別，再依該類別的品項權重抽出一項，同次商店的品項各異。
+# 抽中的類別沒有可上架的品項時該格留空，各類別的出現率因此只取決於自己的權重。
+const ITEM_WEIGHTS = {"convert": 70, "treat": 30}
+# 道具賣價依類別，買價依每個品項各自設定。
+const ITEM_SELL_PRICES = {"treat": 1}
+# 貓牌賣價依稀有度；買價依每張貓牌各自設定。
 const SELL_PRICES = {"R": 2, "SR": 4, "SSR": 6}
 const CAT_PRICES = {
 	"peace": 5,

@@ -6,11 +6,14 @@ const Summary = preload("res://src/service/run_records/record_summary.gd")
 const Store = preload("res://src/service/run_records/record_store.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
+const ItemMarket = preload("res://src/service/shop/item_market.gd")
+const Treats = preload("res://src/configs/treats/treat_catalog.gd")
 var failures := 0
 
 func _init() -> void:
 	_test_actions()
 	_test_economy()
+	_test_items()
 	_test_effects()
 	_test_lifecycle()
 	_test_observer()
@@ -69,6 +72,34 @@ func _test_economy() -> void:
 	_check(doc.summary.levels.size() == 2, "Started levels include unfinished levels")
 	_check(doc.summary.levels[0].income.reward == game_reward(doc), "Reward breakdown is counted once")
 	_check(doc.summary.money.purchase == Market.price(id), "Purchase expense is attributed")
+
+func _test_items() -> void:
+	var game = Run.new()
+	var log = Recorder.new(game)
+	game.start(Rules.TEST_SEED)
+	game.place(game.hand[0], Vector2i.ZERO)
+	game.score = game.target()
+	game.settle()
+	game.open_shop()
+	var ids: Array = Treats.TREATS.keys()
+	var kept := {"kind": "treat", "id": ids[0]}
+	var eaten := {"kind": "treat", "id": ids[1]}
+	game.shop.item_offers = [kept, eaten]
+	game.money = ItemMarket.price(kept) + ItemMarket.price(eaten)
+	var funded: int = game.money
+	game.buy_item(0, false)
+	game.buy_item(1, true)
+	game.use_item(0)
+	game.items = [kept.duplicate()]
+	game.sell_item(0)
+	var doc: Dictionary = log.document()
+	_check(doc.summary.money.purchase == funded, "Item purchases count as purchase expense")
+	_check(doc.summary.money.sale == ItemMarket.sell_price(kept), "Item sales count as sale income")
+	_check(doc.summary.treats[kept.id] == {"bought": 1, "used": 1, "sold": 1}, "Treats track purchases, uses and sales")
+	_check(doc.summary.treats[eaten.id] == {"bought": 1, "used": 1, "sold": 0}, "Buying for immediate use counts as a use")
+	_check(doc.final_state.hand_bonuses[kept.id] == game.hand_bonuses[kept.id], "Snapshots keep the upgraded hand scores")
+	var purchase: Dictionary = doc.events.filter(func(event): return event.kind == "buy_item")[0]
+	_check(purchase.before.item_offers[0].id == kept.id and purchase.after.items.size() == 1, "Item offers and holdings are captured")
 
 func game_reward(doc: Dictionary) -> int:
 	return doc.events.filter(func(e): return e.kind == "settle")[0].after.reward.total

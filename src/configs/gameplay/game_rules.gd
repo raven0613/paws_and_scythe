@@ -18,6 +18,7 @@ const SWAP_COSTS = [20, 40]
 const DIGS = 2
 const DIG_COST = 20
 const BOARD_LIMIT = 20
+const ITEM_LIMIT = 2
 const COMBO_STEP = 0.5
 const LENGTH_BONUS = 0.5
 const EXTENDED_MIN = 5

@@ -3,8 +3,8 @@ extends RefCounted
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
 const Cards = preload("res://src/service/gameplay/cards.gd")
 
-# 回傳連續格子的合法牌型與分數，分組器依牌型階級選取。
-static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN) -> Array:
+# 回傳連續格子的合法牌型與分數，分組器依牌型階級選取；bonuses 為各牌型目前的達成分數。
+static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN, bonuses: Dictionary = Config.HAND_BONUSES) -> Array:
 	var counts := {}
 	var same_suit := true
 	var card_points := 0
@@ -41,7 +41,7 @@ static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN) ->
 			kinds.append("straight_flush")
 	var result: Array = []
 	for kind in kinds:
-		var bonus: float = Config.HAND_BONUSES[kind]
+		var bonus: float = bonuses[kind]
 		if kind in ["straight", "flush", "straight_flush"]:
 			bonus *= 1 + (cards.size() - Config.EXTENDED_MIN) * Config.LENGTH_BONUS
 		result.append({"kind": kind, "score": bonus + card_points})

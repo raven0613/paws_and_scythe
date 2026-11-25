@@ -1,0 +1,39 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scripts/test_entry/item_choice.gd" id="1"]
+
+[node name="item_choice" type="Button"]
+texture_filter = 1
+script = ExtResource("1")
+
+[node name="content" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_right = -12.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="art" type="TextureRect" parent="content"]
+layout_mode = 2
+mouse_filter = 2
+stretch_mode = 3
+
+[node name="text" type="VBoxContainer" parent="content"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="name" type="Label" parent="content/text"]
+layout_mode = 2
+
+[node name="summary" type="Label" parent="content/text"]
+layout_mode = 2
+
+[node name="count" type="Label" parent="content"]
+layout_mode = 2
+size_flags_vertical = 4

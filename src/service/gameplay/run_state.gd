@@ -13,12 +13,17 @@ const CatResolver = preload("res://src/service/cat_cards/cat_resolver.gd")
 const LevelReward = preload("res://src/service/level_reward/level_reward.gd")
 const Shop = preload("res://src/service/shop/shop_state.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
+const ItemMarket = preload("res://src/service/shop/item_market.gd")
+const TreatRules = preload("res://src/service/treats/treat_rules.gd")
 enum Status { PLAYING, LEVEL_CLEARED, WON, LOST }
 
 var cats = CatLoadout.new()
 var deck = Deck.new()
 var shop = Shop.new()
 var money := Config.STARTING_MONEY
+# 轉換牌區持有的道具依取得順序排列，各牌型目前的達成分數由貓點心提高；兩者跨關保留，重新開始時重置。
+var items: Array = []
+var hand_bonuses: Dictionary = Config.HAND_BONUSES
 # 最近一次過關的獎勵明細，過關時立即入帳，進入下一關時清空。
 var reward: Dictionary = {}
 var last_draw: Array[Dictionary] = []
@@ -36,7 +41,7 @@ var hand_limit := Config.HAND_LIMIT
 var status := Status.PLAYING
 var loss_reason := ""
 
-func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "human") -> void:
+func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "human", selected_items: Array = []) -> void:
 	transaction_started.emit("start", {"mode": mode})
 	var valid := cats.select(selected_cats)
 	assert(valid, "Invalid cat selection")
@@ -48,6 +53,8 @@ func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "huma
 		shop.rng.seed = seed_value
 	level = 1
 	money = Config.STARTING_MONEY
+	items = selected_items.map(func(item: Dictionary): return item.duplicate())
+	hand_bonuses = Config.HAND_BONUSES
 	_begin_level()
 	transaction_completed.emit()
 
@@ -205,7 +212,7 @@ func cat_state() -> Dictionary:
 	}
 
 func preview() -> Dictionary:
-	var raw := Scoring.evaluate(board, played, CatRules.extended_min(cats.ids))
+	var raw := Scoring.evaluate(board, played, CatRules.extended_min(cats.ids), hand_bonuses)
 	return CatResolver.resolve(raw, board, cats.ids, cat_state())
 
 func settle(snapshot: Dictionary = {}) -> Dictionary:
@@ -279,6 +286,53 @@ func buy(slot: int) -> bool:
 	cats.add(shop.take(slot))
 	transaction_completed.emit()
 	return true
+
+func items_full() -> bool:
+	return items.size() >= Config.ITEM_LIMIT
+
+# 購買並使用的道具直接生效，轉換牌區已滿時也能購買。
+func can_buy_item(slot: int, use_now: bool) -> bool:
+	var item: Dictionary = shop.item_offers[slot]
+	return status == Status.LEVEL_CLEARED and not item.is_empty() and money >= ItemMarket.price(item) and (use_now or not items_full())
+
+func buy_item(slot: int, use_now: bool) -> bool:
+	if not can_buy_item(slot, use_now):
+		return false
+	var cost := ItemMarket.price(shop.item_offers[slot])
+	transaction_started.emit("buy_item", {"slot": slot, "item": shop.item_offers[slot], "cost": cost, "used": use_now})
+	money -= cost
+	var item: Dictionary = shop.take_item(slot)
+	if use_now:
+		_apply_item(item)
+	else:
+		items.append(item)
+	transaction_completed.emit()
+	return true
+
+# 操作階段與商店期間都可使用或賣出持有的道具；使用後立即生效並保留至本輪結束。
+func can_handle_item(index: int) -> bool:
+	return status in [Status.PLAYING, Status.LEVEL_CLEARED] and index < items.size()
+
+func use_item(index: int) -> bool:
+	if not can_handle_item(index):
+		return false
+	transaction_started.emit("use_item", {"index": index, "item": items[index]})
+	_apply_item(items.pop_at(index))
+	transaction_completed.emit()
+	return true
+
+func sell_item(index: int) -> bool:
+	if not can_handle_item(index):
+		return false
+	var income := ItemMarket.sell_price(items[index])
+	transaction_started.emit("sell_item", {"index": index, "item": items[index], "income": income})
+	items.remove_at(index)
+	money += income
+	transaction_completed.emit()
+	return true
+
+func _apply_item(item: Dictionary) -> void:
+	hand_bonuses = TreatRules.upgrade(hand_bonuses, item.id)
 
 func can_reroll() -> bool:
 	return status == Status.LEVEL_CLEARED and money >= shop.reroll_cost()

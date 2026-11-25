@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://src/scripts/cat_cards/cat_choice.gd" id="1"]
+[ext_resource type="Script" path="res://src/scripts/test_entry/cat_choice.gd" id="1"]
 
 [node name="cat_choice" type="PanelContainer"]
 script = ExtResource("1")
@@ -17,7 +17,6 @@ layout_mode = 2
 
 [node name="check" type="Button" parent="margin/content"]
 layout_mode = 2
-
 toggle_mode = true
 alignment = 0
 

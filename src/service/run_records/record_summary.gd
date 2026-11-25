@@ -2,9 +2,10 @@ extends RefCounted
 
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
+const Treats = preload("res://src/configs/treats/treat_catalog.gd")
 
 static func build(events: Array) -> Dictionary:
-	var result := {"settlements": 0, "levels": [], "patterns": {}, "cats": {},
+	var result := {"settlements": 0, "levels": [], "patterns": {}, "cats": {}, "treats": {},
 		"actions": {}, "money": {"initial": 0, "reward": 0, "sale": 0, "purchase": 0, "reroll": 0}}
 	var levels := {}
 	var seen_groups := {}
@@ -13,6 +14,8 @@ static func build(events: Array) -> Dictionary:
 			"valid_groups": 0, "scoring_groups": 0, "new_groups": 0}
 	for id in Catalog.CARDS:
 		result.cats[id] = _cat_stats()
+	for id in Treats.TREATS:
+		result.treats[id] = {"bought": 0, "used": 0, "sold": 0}
 	for event in events:
 		var level: int = event.after.level if event.kind in ["start", "advance"] else event.before.level
 		if not levels.has(level):
@@ -35,6 +38,7 @@ static func build(events: Array) -> Dictionary:
 			_action(row.actions, event.detail.action.kind, 0, -1)
 			row.score_refund += event.detail.action.get("cost", 0)
 		_money(result.money, row, event)
+		_treats(result.treats, event)
 		if event.kind == "settle":
 			result.settlements += 1
 			row.settlements += 1
@@ -67,10 +71,10 @@ static func _action(actions: Dictionary, kind: String, executed: int, retained: 
 static func _money(totals: Dictionary, row: Dictionary, event: Dictionary) -> void:
 	match event.kind:
 		"start": totals.initial = event.after.money
-		"sell":
+		"sell", "sell_item":
 			totals.sale += event.detail.income
 			row.income.sale += event.detail.income
-		"buy":
+		"buy", "buy_item":
 			totals.purchase += event.detail.cost
 			row.expenses.purchase += event.detail.cost
 		"reroll":
@@ -81,6 +85,14 @@ static func _money(totals: Dictionary, row: Dictionary, event: Dictionary) -> vo
 				totals.reward += entry.amount
 				row.income.reward += entry.amount
 				row.income.components[entry.kind] = row.income.components.get(entry.kind, 0) + entry.amount
+
+static func _treats(treats: Dictionary, event: Dictionary) -> void:
+	match event.kind:
+		"buy_item":
+			treats[event.detail.item.id].bought += 1
+			treats[event.detail.item.id].used += int(event.detail.used)
+		"use_item": treats[event.detail.item.id].used += 1
+		"sell_item": treats[event.detail.item.id].sold += 1
 
 static func _patterns(patterns: Dictionary, row: Dictionary, event: Dictionary, seen: Dictionary) -> void:
 	var present := {}

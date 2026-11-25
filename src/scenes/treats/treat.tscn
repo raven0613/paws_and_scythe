@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scripts/treats/treat_view.gd" id="1_view"]
+[ext_resource type="Script" path="res://src/scripts/treats/treat_eating.gd" id="2_eating"]
+[ext_resource type="Script" path="res://src/scripts/treats/treat_crumbs.gd" id="3_crumbs"]
+[ext_resource type="Script" path="res://src/scripts/treats/treat_gain.gd" id="4_gain"]
+[ext_resource type="Texture2D" path="res://src/assets/treats/treats_pair.png" id="5_artwork"]
+
+[node name="treat" type="Control"]
+editor_description = "貓點心，槽位 73 × 92 px，圖片於槽位置中；商店與轉換牌區共用。"
+texture_filter = 1
+custom_minimum_size = Vector2(73, 92)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 73.0
+offset_bottom = 92.0
+mouse_filter = 2
+script = ExtResource("1_view")
+
+[node name="visual" type="Control" parent="."]
+editor_description = "Hover、取得、賣出與被咬時的縮放、旋轉與位移作用於此節點。"
+layout_mode = 0
+offset_right = 73.0
+offset_bottom = 92.0
+pivot_offset = Vector2(36.5, 46)
+mouse_filter = 2
+
+[node name="shadow" type="Sprite2D" parent="visual"]
+modulate = Color(0, 0, 0, 0.45)
+position = Vector2(14, 26)
+texture = ExtResource("5_artwork")
+centered = false
+
+[node name="artwork" type="Sprite2D" parent="visual"]
+position = Vector2(12, 24)
+texture = ExtResource("5_artwork")
+centered = false
+
+[node name="eating" type="Node2D" parent="."]
+editor_description = "吃掉演出：咬痕、震動、碎屑與加分文字。"
+script = ExtResource("2_eating")
+
+[node name="crumbs" type="Node2D" parent="eating"]
+script = ExtResource("3_crumbs")
+
+[node name="gain" type="Control" parent="eating"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("4_gain")

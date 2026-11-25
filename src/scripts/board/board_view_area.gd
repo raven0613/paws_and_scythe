@@ -1,6 +1,7 @@
 @tool
 extends RefCounted
 
+const Config = preload("res://src/configs/board/board_config.gd")
 const Layout = preload("res://src/service/board/board_layout.gd")
 var _board: Control
 var _frame: Control
@@ -26,7 +27,7 @@ func allows(point: Vector2) -> bool:
 	var local := _frame.get_global_transform_with_canvas().affine_inverse() * point
 	if _frame._has_point(local):
 		return false
-	for overlay in _overlays:
+	for overlay in _overlays + _board.get_tree().get_nodes_in_group(Config.POPUP_GROUP):
 		if overlay.is_visible_in_tree() and contains_point(overlay, point):
 			return false
 	return true

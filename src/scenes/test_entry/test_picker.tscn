@@ -1,8 +1,8 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://src/scripts/cat_cards/cat_picker.gd" id="1"]
+[ext_resource type="Script" path="res://src/scripts/test_entry/test_picker.gd" id="1"]
 
-[node name="cat_picker" type="Control"]
+[node name="test_picker" type="Control"]
 visible = false
 layout_mode = 3
 anchors_preset = 15
@@ -37,7 +37,7 @@ theme_override_constants/margin_bottom = 16
 
 [node name="content" type="VBoxContainer" parent="center/panel/margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="title" type="Label" parent="center/panel/margin/content"]
 layout_mode = 2
@@ -47,12 +47,23 @@ horizontal_alignment = 1
 layout_mode = 2
 horizontal_alignment = 1
 
+[node name="items_title" type="Label" parent="center/panel/margin/content"]
+layout_mode = 2
+
+[node name="items" type="GridContainer" parent="center/panel/margin/content"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="cats_title" type="Label" parent="center/panel/margin/content"]
+layout_mode = 2
+
 [node name="scroll" type="ScrollContainer" parent="center/panel/margin/content"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="grid" type="GridContainer" parent="center/panel/margin/content/scroll"]
+[node name="cats" type="GridContainer" parent="center/panel/margin/content/scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 10
@@ -60,15 +71,12 @@ theme_override_constants/v_separation = 8
 
 [node name="footer" type="HBoxContainer" parent="center/panel/margin/content"]
 layout_mode = 2
-
-[node name="count" type="Label" parent="center/panel/margin/content/footer"]
-layout_mode = 2
-size_flags_horizontal = 3
+alignment = 2
 
 [node name="cancel" type="Button" parent="center/panel/margin/content/footer"]
-layout_mode = 2
 custom_minimum_size = Vector2(120, 38)
+layout_mode = 2
 
 [node name="start" type="Button" parent="center/panel/margin/content/footer"]
-layout_mode = 2
 custom_minimum_size = Vector2(170, 38)
+layout_mode = 2

@@ -8,19 +8,24 @@ const ViewConfig = preload("res://src/configs/shop/shop_view_config.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
 
 var shop_open := false
+# 買賣、重骰、使用道具與離場演出期間為真，期間拒絕其他操作。
+var busy := false
+# 已入帳、金幣仍在飛向金錢的金額；畫面顯示的金錢為實際金額扣除此值。
+var _incoming := 0
 var _game: RefCounted
 var _reward: Control
 var _shop: Control
 var _cats: Control
+var _items: Control
 var _money: Control
 var _coins: Control
-var _busy := false
 
-func setup(game: RefCounted, reward: Control, shop: Control, cats: Control, money: Control, coins: Control) -> void:
+func setup(game: RefCounted, reward: Control, shop: Control, cats: Control, items: Control, money: Control, coins: Control) -> void:
 	_game = game
 	_reward = reward
 	_shop = shop
 	_cats = cats
+	_items = items
 	_money = money
 	_coins = coins
 	_reward.setup(money, coins)
@@ -33,7 +38,8 @@ func setup(game: RefCounted, reward: Control, shop: Control, cats: Control, mone
 # 新的一場從起始金錢開始，收起獎勵與商店畫面。
 func reset() -> void:
 	shop_open = false
-	_busy = false
+	busy = false
+	_incoming = 0
 	_reward.hide()
 	_shop.hide()
 	_coins.clear()
@@ -56,68 +62,78 @@ func _enter_shop() -> void:
 
 # 付款金幣從金錢飛進商品格，同時卡片飛向貓牌區的新位置，落地後彈出。
 func _buy(slot: int) -> void:
-	if _busy or not _game.can_buy(slot):
+	if busy or not _game.can_buy(slot):
 		return
 	var id: String = _game.shop.offers[slot]
-	_set_busy(true)
+	set_busy(true)
 	_game.buy(slot)
-	_money.animate_money(_game.money)
-	_coins.launch(_money.money_target(), _shop.slot_center(slot), Market.price(id), _ignore_coin)
+	pay(_shop.cat_slot(slot).good_rect().get_center(), Market.price(id))
 	loadout_changed.emit()
 	var card: Control = _cats.get_card(id)
 	card.hide_for_arrival()
-	await _shop.play_buy(slot, card.get_global_rect())
+	await _shop.play_buy(_shop.cat_slot(slot), card.get_global_rect())
 	card.play_arrival()
 	_shop.refresh(_game)
-	_set_busy(false)
+	set_busy(false)
 
 func _reroll() -> void:
 	var cost: int = _game.shop.reroll_cost()
-	if _busy or not _game.reroll():
+	if busy or not _game.reroll():
 		return
-	_set_busy(true)
-	_money.animate_money(_game.money)
-	_coins.launch(_money.money_target(), _shop.reroll_center(), cost, _ignore_coin)
+	set_busy(true)
+	pay(_shop.reroll_center(), cost)
 	await _shop.play_reroll(_game)
-	_set_busy(false)
+	set_busy(false)
 
 # 賣出的貓牌彈起消失並噴出金幣，每枚抵達讓金錢推進一段，其餘貓牌接著滑到新位置。
 func _sell(id: String) -> void:
-	if _busy or not _game.can_sell(id):
+	if busy or not _game.can_sell(id):
 		return
-	_set_busy(true)
+	set_busy(true)
 	var previous: Array = _game.cats.ids.duplicate()
-	var before: int = _money.money
-	var price := Market.sell_price(id)
+	collect(_cats.get_card(id).get_global_rect().get_center(), Market.sell_price(id))
 	_game.sell(id)
-	_coins.launch(_cats.get_card(id).get_global_rect().get_center(), _money.money_target(), price, _count_up.bind(before, price))
 	await _cats.play_vanish(id)
 	loadout_changed.emit()
 	_cats.slide_from(previous)
 	if shop_open:
 		_shop.refresh(_game)
-	_set_busy(false)
+	set_busy(false)
 
 func _leave_shop() -> void:
-	if _busy:
+	if busy:
 		return
-	_set_busy(true)
+	set_busy(true)
 	await _shop.close()
 	shop_open = false
-	_busy = false
+	busy = false
 	_raise(false)
 	next_level_requested.emit()
 
-func _count_up(index: int, count: int, before: int, amount: int) -> void:
-	_money.animate_money(before + roundi(amount * (index + 1) / float(count)))
+# 金錢更新為付款後的金額，金幣從金錢飛進 target。
+func pay(target: Vector2, amount: int) -> void:
+	_show_money()
+	_coins.launch(_money.money_target(), target, amount, _ignore_coin)
+
+# 金幣從 source 飛進金錢，每枚抵達讓金錢推進一段。
+func collect(source: Vector2, amount: int) -> void:
+	_incoming += amount
+	_coins.launch(source, _money.money_target(), amount, _land.bind(amount))
+
+func _land(index: int, count: int, amount: int) -> void:
+	_incoming -= amount * (index + 1) / count - amount * index / count
+	_show_money()
+
+func _show_money() -> void:
+	_money.animate_money(_game.money - _incoming)
 
 func _ignore_coin(_index: int, _count: int) -> void:
 	pass
 
-func _set_busy(value: bool) -> void:
-	_busy = value
+func set_busy(value: bool) -> void:
+	busy = value
 	busy_changed.emit(value)
 
 func _raise(front: bool) -> void:
-	for node in [_cats, _money]:
+	for node in [_cats, _items, _money]:
 		node.z_index = ViewConfig.FRONT_LAYER if front else 0

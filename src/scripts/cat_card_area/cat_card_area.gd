@@ -10,8 +10,7 @@ const Trade = preload("res://src/configs/cat_cards/cat_trade_config.gd")
 const Layout = preload("res://src/service/cat_card_area/cat_card_layout.gd")
 const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
-const BoxStyle = preload("res://src/scripts/ui/box_style.gd")
-const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
+const ActionMenu = preload("res://src/scripts/ui/action_menu.gd")
 const DragConfig = preload("res://src/configs/cat_card_area/cat_drag_config.gd")
 const CatDrag = preload("res://src/scripts/cat_card_area/cat_card_drag.gd")
 
@@ -23,8 +22,7 @@ var card_count: int = Config.DEFAULT_CARD_COUNT:
 			_update_layout()
 
 var _ids: Array = []
-var _sell_button: Button
-var _sell_target := ""
+var _menu: CanvasLayer
 var _drag: Node
 @onready var _cards: Control = $cards
 
@@ -34,11 +32,9 @@ func _ready() -> void:
 			card.drag_requested.connect(_begin_drag)
 			card.clicked.connect(_toggle_sell)
 		card_count = 0
-		_sell_button = Button.new()
-		BoxStyle.apply_button(_sell_button, Trade.SELL_FONT_SIZE)
-		_sell_button.hide()
-		_sell_button.pressed.connect(_on_sell_pressed)
-		add_child(_sell_button)
+		_menu = ActionMenu.new()
+		_menu.chosen.connect(func(_action: StringName, card: Control): sell_requested.emit(card.cat_id))
+		add_child(_menu)
 		_drag = CatDrag.new()
 		_drag.order_previewed.connect(_make_way)
 		_drag.released.connect(_drop)
@@ -47,7 +43,7 @@ func _ready() -> void:
 
 # 持有清單、排序或張數改變時重新設定卡面，Hover 立即反映新排別的效益標示。
 func show_loadout(ids: Array, state: Dictionary) -> void:
-	_hide_sell()
+	_menu.close()
 	_follow_ids(ids)
 	_ids = ids.duplicate()
 	card_count = ids.size()
@@ -60,7 +56,7 @@ func set_interaction_enabled(enabled: bool) -> void:
 	for card in _cards.get_children():
 		card.interaction_enabled = enabled
 	if not enabled:
-		_hide_sell()
+		_menu.close()
 
 func get_card(id: String) -> Control:
 	return _cards.get_child(_ids.find(id))
@@ -119,7 +115,7 @@ func _update_layout() -> void:
 
 # 拿起貓牌時收起賣出按鈕，由拖曳控制器接手。
 func _begin_drag(card: Control, pointer: Vector2) -> void:
-	_hide_sell()
+	_menu.close()
 	_drag.begin(card, pointer, _ids.duplicate(), _positions(card_count))
 
 # 插入位置改變時，其餘貓牌滑到預覽排序中的槽位讓位。
@@ -142,31 +138,6 @@ func _drop(card: Control, order: Array, lift: float, tilt: float) -> void:
 
 # 點擊貓牌在卡片下緣彈出賣出按鈕，再點同一張收起。
 func _toggle_sell(id: String) -> void:
-	if _sell_target == id:
-		_hide_sell()
-		return
-	_sell_target = id
 	var card := get_card(id)
-	_sell_button.text = Trade.SELL_TEXT % Market.sell_price(id)
-	_sell_button.size = Trade.SELL_BUTTON_SIZE
-	_sell_button.position = _cards.position + card.position + Vector2((Feedback.CARD_SIZE.x - Trade.SELL_BUTTON_SIZE.x) / 2, Feedback.CARD_SIZE.y - Trade.BUTTON_OVERLAP)
-	_sell_button.scale = Vector2.ZERO
-	_sell_button.show()
-	PopBurst.play(self, _sell_button, Trade.BUTTON_POP_SCALE, Trade.POP)
-
-func _hide_sell() -> void:
-	_sell_button.hide()
-	_sell_target = ""
-
-func _on_sell_pressed() -> void:
-	var id := _sell_target
-	_hide_sell()
-	sell_requested.emit(id)
-
-# 在賣出按鈕與目標卡片以外按下滑鼠時收起按鈕，事件繼續傳給其他元件。
-func _input(event: InputEvent) -> void:
-	if _sell_target.is_empty() or not (event is InputEventMouseButton and event.pressed):
-		return
-	var point := get_global_mouse_position()
-	if not _sell_button.get_global_rect().has_point(point) and not get_card(_sell_target).get_global_rect().has_point(point):
-		_hide_sell()
+	var top := card.global_position + Vector2(Feedback.CARD_SIZE.x / 2, Feedback.CARD_SIZE.y - Trade.BUTTON_OVERLAP)
+	_menu.toggle(card, [{"action": &"sell", "text": Trade.SELL_TEXT % Market.sell_price(id)}], top)

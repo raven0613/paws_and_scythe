@@ -2,7 +2,7 @@ extends RefCounted
 
 const Shake = preload("res://src/service/motion/shake_motion.gd")
 
-# Hover 放大與抖動，combo 條與操作按鈕各自提供 profile：scale 放大倍率、scale_duration 放大時間、
+# Hover 放大與抖動，combo 條、操作按鈕與貓點心各自提供 profile：scale 放大倍率、scale_duration 放大時間、
 # shake_duration 抖動時間、shake 位移幅度、tilt 旋轉幅度、cycles／vertical_cycles 橫縱抖動次數、
 # decay_power 衰減曲線、release_duration 恢復時間、layer 停留圖層。visual 以自身 pivot 縮放與旋轉。
 

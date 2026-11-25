@@ -7,15 +7,16 @@ const Cards = preload("res://src/service/gameplay/cards.gd")
 const Entry = preload("res://src/configs/combo/combo_entry.gd")
 const CardScene = preload("res://src/scenes/playing_card.tscn")
 const Dealer = preload("res://src/scripts/hand_area/hand_dealer.gd")
-const CatPicker = preload("res://src/scenes/cat_cards/cat_picker.tscn")
+const TestPicker = preload("res://src/scenes/test_entry/test_picker.tscn")
 const CatText = preload("res://src/scripts/cat_cards/cat_score_text.gd")
 const Presenter = preload("res://src/scripts/gameplay/settlement_presenter.gd")
 const GroupPresenter = preload("res://src/scripts/gameplay/group_feedback_presenter.gd")
 const CardAnimator = preload("res://src/scripts/playing_card/card_action_animator.gd")
 const ActionConfig = preload("res://src/configs/playing_card/action_animation_config.gd")
 const Economy = preload("res://src/scripts/gameplay/economy_presenter.gd")
+const Items = preload("res://src/scripts/gameplay/item_presenter.gd")
 const CoinFlight = preload("res://src/scripts/money/coin_flight.gd")
-const TestEntry = preload("res://src/configs/gameplay/test_entry_config.gd")
+const TestEntry = preload("res://src/configs/test_entry/test_entry_config.gd")
 const BoxStyle = preload("res://src/scripts/ui/box_style.gd")
 const CardDrag = preload("res://src/scripts/hand_area/card_drag.gd")
 
@@ -27,6 +28,7 @@ var _dealer := Dealer.new()
 var _card_animator := CardAnimator.new()
 var _group_presenter := GroupPresenter.new()
 var _economy := Economy.new()
+var _items := Items.new()
 var _coins := CoinFlight.new()
 var _drag := CardDrag.new()
 var _feedback_active := false
@@ -69,15 +71,19 @@ func _ready() -> void:
 		$convert_card_area, $boss, $camera_controls, $resources_display,
 	]
 	$board.configure_view($gameplay_frame, camera_overlays)
-	$gameplay_hud.restart_requested.connect(_start_run.bind([]))
+	$gameplay_hud.restart_requested.connect(_start_run)
 	$cat_card_area.order_changed.connect(_on_cat_order_changed)
 	add_child(_coins)
 	add_child(_economy)
-	_economy.setup(game, $level_reward, $shop, $cat_card_area, $resources_display, _coins)
+	_economy.setup(game, $level_reward, $shop, $cat_card_area, $convert_card_area, $resources_display, _coins)
 	_economy.loadout_changed.connect(_refresh)
 	_economy.busy_changed.connect(_on_economy_busy)
 	_economy.next_level_requested.connect(_next_level)
-	_picker = CatPicker.instantiate()
+	add_child(_items)
+	_items.setup(game, _economy, $shop, $convert_card_area)
+	_items.items_changed.connect(_refresh)
+	_items.hands_upgraded.connect(func(): _refresh(not _economy.shop_open))
+	_picker = TestPicker.instantiate()
 	add_child(_picker)
 	_picker.confirmed.connect(_start_test_run)
 	_picker.cancelled.connect(_close_picker)
@@ -85,13 +91,13 @@ func _ready() -> void:
 	$test_entry.text = TestEntry.BUTTON_TEXT
 	BoxStyle.apply_button($test_entry, TestEntry.BUTTON_FONT_SIZE)
 	$test_entry.pressed.connect(_open_picker)
-	_start_run([])
+	_start_run()
 
-# 測試入口：開啟貓牌選擇，確認後以所選貓牌重新開始，取消則回到目前的遊戲。
+# 測試入口：開啟選擇畫面，確認後以所選的道具與貓牌重新開始，取消則回到目前的遊戲。
 func _open_picker() -> void:
 	_busy = true
 	_update_input()
-	_picker.open(game.cats.ids)
+	_picker.open(game.cats.ids, game.items)
 
 func _close_picker() -> void:
 	_busy = false
@@ -105,15 +111,15 @@ func _on_cat_order_changed(ids: Array) -> void:
 	if not _busy and not _feedback_active and game.reorder_cats(ids):
 		_refresh()
 
-func _start_test_run(selected_cats: Array) -> void:
-	_start_run(selected_cats, "test")
+func _start_test_run(selected_cats: Array, selected_items: Array) -> void:
+	_start_run(selected_cats, selected_items, "test")
 
-func _start_run(selected_cats: Array, mode: String = "human") -> void:
+func _start_run(selected_cats: Array = [], selected_items: Array = [], mode: String = "human") -> void:
 	_busy = true
 	_clear_selection()
 	if DisplayServer.get_name() == "headless":
 		mode = "test"
-	game.start(-1, selected_cats, mode)
+	game.start(-1, selected_cats, mode, selected_items)
 	_economy.reset()
 	_card_animator.clear_paths()
 	$level_board.reset_score(game.score)
@@ -173,6 +179,7 @@ func _refresh(animate_groups := false) -> void:
 		entry.kind = group.kind
 		entries.append(entry)
 	$cat_card_area.show_loadout(game.cats.ids, game.cat_state())
+	$convert_card_area.show_items(game.items, game.hand_bonuses)
 	$resources_display.set_board_count(game.board.size(), game.board_limit())
 	$level_board.level = game.level
 	$level_board.current_score = game.score
@@ -363,7 +370,10 @@ func _update_input() -> void:
 	var active: bool = browsing and not _feedback_active
 	$combo.set_idle_enabled(active)
 	$board.set_hover_enabled(active)
-	$cat_card_area.set_interaction_enabled(active or (_economy.shop_open and not _busy))
+	var trading: bool = active or (_economy.shop_open and not _busy)
+	$cat_card_area.set_interaction_enabled(trading)
+	$convert_card_area.set_interaction_enabled(trading)
+	$shop.set_interaction_enabled(trading)
 	$test_entry.disabled = not active
 	if (_mode == &"remove" and not game.can_dig()) or (_mode == &"swap" and not game.can_swap()):
 		_mode = &""

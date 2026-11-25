@@ -1,10 +1,14 @@
 extends RefCounted
 
-# 商店畫面：LAYER 為商店圖層，商店與過關獎勵開啟期間，貓牌區與頂部資訊列提升到 FRONT_LAYER 顯示在遮罩上方。
+# 商店畫面：LAYER 為商店圖層，商店開啟期間，貓牌區、轉換牌區與頂部資訊列提升到 FRONT_LAYER 顯示在遮罩上方；
+# 頂部資訊列在過關獎勵開啟時即提升。
 const LAYER = 90
 const FRONT_LAYER = 105
 const SECTION_TITLES = ["貓牌", "轉換牌／任務單／貓點心", "卡包"]
 const BUY_TEXT = "$%d 購買"
+const PRICE_TEXT = "$%d"
+const KEEP_TEXT = "購買"
+const USE_TEXT = "購買並使用"
 const FULL_TEXT = "已達上限"
 const SOLD_TEXT = "已售出"
 const REROLL_TEXT = "重骰 $%d"
@@ -14,9 +18,10 @@ const RARITY_COLORS = {"R": Color("9fc3e8"), "SR": Color("d59cf0"), "SSR": Color
 const SECTION_TITLE_SIZE = 14
 const RARITY_SIZE = 12
 const BUTTON_SIZE = 12
+const PRICE_SIZE = 14
 const ACTION_BUTTON_SIZE = 16
 const OWNED_SIZE = 12
-# 每區格子水平置中排列，格子之間間隔 SLOT_GAP；格子內卡片下方間隔 BUTTON_GAP 放購買按鈕。
+# 每區格子水平置中排列，格子之間間隔 SLOT_GAP；格子內商品下方間隔 BUTTON_GAP 放購買按鈕或價格。
 const SLOT_SIZE = Vector2(96, 150)
 const SLOT_GAP = 16.0
 const SLOT_TOP = 30.0
@@ -48,7 +53,7 @@ const EXIT_OFFSET = Vector2(0, 460)
 const EXIT_DURATION = 0.3
 const EXIT_STAGGER = 0.06
 
-# 購買：卡片先放大到 LIFT_SCALE，再沿高於兩端中點 FLIGHT_ARC 的弧線旋轉 FLIGHT_SPIN 飛到貓牌區；
+# 購買：商品先放大到 LIFT_SCALE，再沿高於兩端中點 FLIGHT_ARC 的弧線旋轉 FLIGHT_SPIN 飛到貓牌區或轉換牌區；
 # 重骰：貓牌翻面收起 FLIP_DURATION，換上新貓牌後翻回並依序跳動。按鈕與空出的格子以 POP 彈跳。
 const LIFT_SCALE = 1.25
 const LIFT_DURATION = 0.12
