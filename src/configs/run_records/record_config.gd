@@ -1,6 +1,7 @@
 extends RefCounted
 
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
+const INLINE_JSON_WIDTH = 135
 const DIRECTORY = "user://run_records"
 const EXPORT_LABEL = "匯出本場 JSON"
 const FONT_SIZE = 18
@@ -15,5 +16,10 @@ const RULE_SCRIPTS = {
 static func rules_snapshot() -> Dictionary:
 	var result := {}
 	for key in RULE_SCRIPTS:
-		result[key] = RULE_SCRIPTS[key].get_script_constant_map()
+		var constants: Dictionary = RULE_SCRIPTS[key].get_script_constant_map()
+		var settings := {}
+		for name in constants:
+			if not constants[name] is Script:
+				settings[name] = constants[name]
+		result[key] = settings
 	return result

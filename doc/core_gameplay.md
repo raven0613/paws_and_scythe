@@ -10,7 +10,7 @@
 
 `src/scripts/gameplay/gameplay.gd` 將遊戲狀態接至現有場景，依卡牌 ID 重用 `playing_card` 實例。測試入口的選擇、貓牌排序與結果畫面由各自的元件處理，`economy_presenter.gd` 串接過關獎勵、商店、貓牌買賣與金錢顯示，`item_presenter.gd` 串接道具的購買、使用與賣出，`settlement_presenter.gd` 讀取結算事件，串起來源貓牌、目標分數、Combo、粒子與入帳。演出期間鎖定遊戲操作，完成或跳過時提交確認時保存的快照一次，詳見 [結算分數演出](settlement.md)。
 
-遊戲狀態在成功操作前後發出同步交易訊號，由獨立的 `service/run_records/` 模組保存原始事件、快照與衍生摘要。貓牌排序透過 `run_state.reorder_cats()` 提交，使排序與買賣同樣保留前後狀態。遊戲畫面掛載匯出元件，開局、操作、結算及商店交易後自動保存，並提供本場 JSON 匯出；測試入口開始的場次標記為 `test`。欄位與統計定義見 [遊戲紀錄與匯出](run_records.md)。
+遊戲狀態在成功操作前後發出同步交易訊號，由獨立的 `service/run_records/` 模組保存開局狀態、逐筆事件的狀態變動與統計摘要。貓牌排序透過 `run_state.reorder_cats()` 提交，與買賣事件共用相同的紀錄流程。遊戲畫面掛載匯出元件，開局、操作、結算及商店交易後自動保存，並提供本場 JSON 匯出；測試入口開始的場次標記為 `test`。欄位與統計定義見 [遊戲紀錄與匯出](run_records.md)。
 
 ## 操作與確認
 

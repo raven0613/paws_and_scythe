@@ -1,9 +1,6 @@
 extends RefCounted
 
-const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
-const Market = preload("res://src/service/shop/cat_market.gd")
-const ItemMarket = preload("res://src/service/shop/item_market.gd")
 
 static func capture(game: RefCounted, phase: String) -> Dictionary:
 	var board: Array = []
@@ -14,19 +11,11 @@ static func capture(game: RefCounted, phase: String) -> Dictionary:
 	if phase == "shop":
 		for slot in game.shop.offers.size():
 			var id: String = game.shop.offers[slot]
-			offers.append({"slot": slot, "cat": id,
-				"price": Market.price(id) if id != "" else 0,
-				"rarity": Catalog.CARDS[id].rarity if id != "" else "",
-				"can_buy": game.can_buy(slot)})
+			offers.append({"cat": id, "can_buy": game.can_buy(slot)})
 		for slot in game.shop.item_offers.size():
 			var item: Dictionary = game.shop.item_offers[slot]
-			item_offers.append({"slot": slot, "kind": item.get("kind", ""), "id": item.get("id", ""),
-				"price": 0 if item.is_empty() else ItemMarket.price(item),
+			item_offers.append({"kind": item.get("kind", ""), "id": item.get("id", ""),
 				"can_buy": game.can_buy_item(slot, false), "can_buy_and_use": game.can_buy_item(slot, true)})
-	var rules := {}
-	for id in game.cats.ids:
-		if Catalog.CARDS[id].has("rules"):
-			rules[id] = Catalog.CARDS[id].rules
 	return json_value({
 		"level": game.level, "target": game.target(), "score": game.score,
 		"phase": phase, "status": game.Status.keys()[game.status].to_lower(),
@@ -34,7 +23,7 @@ static func capture(game: RefCounted, phase: String) -> Dictionary:
 		"turns_left": game.turns_left, "discards_left": game.discards_left,
 		"swaps_used": game.swaps_used, "digs_used": game.digs_used,
 		"board_limit": game.board_limit(), "hand_limit": game.hand_limit,
-		"extended_min": Modifiers.extended_min(game.cats.ids), "rule_modifiers": rules,
+		"extended_min": Modifiers.extended_min(game.cats.ids),
 		"cats": game.cats.ids, "cat_state": game.cat_state(), "board": board,
 		"hand": game.hand, "played": game.played, "history": game.history,
 		"draw_pile_count": game.deck.draw_pile.size(), "discard_pile": game.deck.discard_pile,

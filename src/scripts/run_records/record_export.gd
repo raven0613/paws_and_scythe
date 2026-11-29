@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const Recorder = preload("res://src/service/run_records/run_recorder.gd")
 const Store = preload("res://src/service/run_records/record_store.gd")
+const RecordJSON = preload("res://src/service/run_records/record_json.gd")
 const Config = preload("res://src/configs/run_records/record_config.gd")
 const Style = preload("res://src/scripts/ui/box_style.gd")
 
@@ -32,7 +33,7 @@ func _choose_export() -> void:
 	_export = recorder.document()
 	var filename: String = _export.run_id + ".json"
 	if OS.has_feature("web"):
-		JavaScriptBridge.download_buffer(JSON.stringify(_export, "\t", false, true).to_utf8_buffer(), filename, "application/json")
+		JavaScriptBridge.download_buffer(RecordJSON.stringify(_export).to_utf8_buffer(), filename, "application/json")
 		_export = {}
 	else:
 		dialog.current_file = filename

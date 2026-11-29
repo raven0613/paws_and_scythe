@@ -1,5 +1,6 @@
 extends RefCounted
 
+const RecordJSON = preload("res://src/service/run_records/record_json.gd")
 const Config = preload("res://src/configs/run_records/record_config.gd")
 
 static func save(document: Dictionary, directory: String = Config.DIRECTORY) -> Error:
@@ -16,7 +17,7 @@ static func write_json(path: String, document: Dictionary) -> Error:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	file.store_string(JSON.stringify(document, "\t", false, true))
+	file.store_string(RecordJSON.stringify(document))
 	file.flush()
 	var error := file.get_error()
 	file.close()

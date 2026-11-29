@@ -1,6 +1,6 @@
 # 遊戲紀錄與 JSON 匯出
 
-遊戲紀錄用於分析真人操作下的關卡難度、構築成形、牌型出現、貓牌發動與經濟收支。每場從開始到通關、敗北、重開或正常關閉使用一個 `run_id`，匯出內容包含原始事件、狀態快照與從事件推導的摘要。規則入口為 [遊戲規格](spec.md)。
+遊戲紀錄用於分析真人操作下的關卡難度、構築成形、牌型出現、貓牌發動與經濟收支。每場從開始到通關、敗北、重開或正常關閉使用一個 `run_id`，匯出內容包含開局狀態、逐筆事件與狀態變動、共用的牌型組合定義，以及全場摘要。規則入口為 [遊戲規格](spec.md)。
 
 ## 使用與保存
 
@@ -20,15 +20,26 @@
 | `engine_version`、`game_version` | 引擎版本與專案版本；專案尚未設定版本時為 `unversioned` |
 | `rules`、`rules_hash` | 該場開始時的遊戲、貓牌、商店、貓點心與獎勵設定快照，以及其 SHA-256 |
 | `seeds` | 牌庫與商店的實際種子，以字串保存完整整數精度 |
-| `outcome`、`final_state` | 結果，以及最後成功操作後的完整狀態與敗北原因 |
-| `events` | 依序排列的原始事件，包含前後快照與事件明細 |
+| `outcome` | 場次結果。敗北原因在最後狀態的 `loss_reason` |
+| `initial_state` | 第一筆 `start` 提交後的完整開局狀態 |
+| `events` | 按提交順序排列的操作明細與狀態變動 |
+| `group_definitions` | 全場共用的牌型組合陣列，以 `group_id` 作為從零開始的索引 |
 | `summary` | 全場、各關、牌型、貓牌、貓點心、操作次數及收支摘要 |
 
-數值保存核心計算精度，座標使用 `[x, y]`，卡牌 ID 沿用 `cards.gd`，種子與 RNG state 使用字串。`rules_hash` 識別數值設定；比較修改計算程式前後的資料時，應搭配專案版本。實際盤面、抽牌與上架結果是分析依據，種子供同版本調查使用。
+目前的匯出格式為第 3 版。自動保存、桌面另存與網頁下載使用同一種 JSON 排版，一般操作一筆一行，結算的各組得分與各筆效果分行排列。歷史檔案以各自的 `schema_version` 辨識格式。數值保存核心計算精度，座標使用 `[x, y]`，卡牌 ID 沿用 `cards.gd`，種子與 RNG state 使用字串。`rules_hash` 識別數值設定；比較修改計算程式前後的資料時，應搭配專案版本。實際盤面、抽牌與上架結果是分析依據，種子供同版本調查使用。
 
 ## 事件與狀態
 
-每筆事件具有單場遞增 `id`、`kind`、`elapsed_ms`、`detail`、`before` 與 `after`。第一筆 `start` 的 `before` 為空物件。快照保存關卡、目標、本關分數、金錢、階段、剩餘結算與棄牌額度、已用交換與挖牌、手牌、已出牌、盤面、可撤銷歷史、容量、抽牌堆張數、棄牌堆、RNG state、貓牌順序、成長狀態、規則修正、持有的道具 `items` 與各牌型目前的達成分數 `hand_bonuses`。`phase` 區分 `play`、`reward`、`shop`、`result`。
+每筆事件以 `id`、`kind`、`elapsed_ms`、`detail` 記錄操作，ID 從 1 起連續遞增。`start` 的結果直接讀取 `initial_state`。從第二筆事件起，前一筆完成後的狀態就是這一筆操作前的狀態，套用本筆 `changes` 即得到操作後的狀態。依序套用到最後一筆，即可取得匯出當下的完整狀態，包括進行中場次。
+
+| `changes` 欄位 | 還原方式 |
+| --- | --- |
+| `set` | 以指定值整個取代同名狀態欄位，空陣列與空物件也是有效值 |
+| `splice` | 每個陣列欄位對應 `[起始索引, 移除數量, 插入陣列]`，從索引處移除指定數量，再於同處依序插入新元素 |
+| `update` | 依狀態欄位名稱找到對應的物件，將列出的鍵新增或覆寫為指定值 |
+| `remove` | 依狀態欄位名稱找到對應的物件，移除列出的鍵 |
+
+按表列順序套用該事件提供的項目，其餘值沿用上一筆狀態。例如 `{"update":{"hand_bonuses":{"pair":30}}}` 將對子的達成分數設為 30，其餘牌型維持原值。狀態涵蓋關卡、目標、分數、金錢、階段、操作額度、手牌、已出牌、盤面、撤銷歷史、容量、抽牌堆張數、棄牌堆、RNG state、貓牌順序與成長、商店、持有道具 `items` 與各牌型達成分數 `hand_bonuses`。貓牌的被動規則依持有 ID 查詢 `rules.cats.CARDS`。`phase` 區分 `play`、`reward`、`shop`、`result`。
 
 | `kind` | `detail` 與用途 |
 | --- | --- |
@@ -36,23 +47,23 @@
 | `place` | 卡牌 ID 與放置格 |
 | `swap`、`dig` | 目標格、挖出卡牌及實付分數 `cost` |
 | `discard` | 棄掉的卡牌及實際補抽 `draws` |
-| `undo` | 被撤銷操作與其原始 `undo_event` ID；前後快照保存退款及額度恢復 |
-| `settle` | 正式計分結果 `result` 與實際補抽 `draws`；補牌前手牌保存在 `before.hand` |
-| `shop_open`、`reroll` | 初始／重骰後貓牌保存在 `after.offers`、道具保存在 `after.item_offers`，重骰另存本次費用 |
+| `undo` | 被撤銷操作與其原始 `undo_event` ID；狀態變動記下退款及額度恢復 |
+| `settle` | 正式計分結果 `result` 與實際補抽 `draws`；補牌前手牌讀取上一筆狀態的 `hand` |
+| `shop_open`、`reroll` | 上架貓牌與道具讀取操作後的 `offers` 與 `item_offers`，重骰另存本次費用 |
 | `buy`、`sell` | 貓牌 ID、購買槽位與費用／出售收入；出售另存持有實例編號 |
-| `buy_item` | 道具、購買槽位、費用與 `used`；購買並使用時 `used` 為真 |
-| `use_item`、`sell_item` | 道具與持有位置；出售另存出售收入，使用前後的達成分數保存在前後快照 |
-| `reorder` | 調整後的貓牌順序，前後快照保留完整順序 |
+| `buy_item` | 道具類別與品項 ID（`item.kind`、`item.id`）、槽位、實付金額與 `used`。購買並立即使用時 `used` 為真 |
+| `use_item`、`sell_item` | 道具類別、品項 ID 與持有位置。出售記錄實收金額，使用記錄對應的達成分數變動 |
+| `reorder` | 調整後的貓牌順序，操作前的順序可由上一筆狀態讀取 |
 
 只有成功的狀態變更產生事件。操作摘要的 `executed` 是成功執行次數，`retained` 是扣除撤銷後仍保留的次數，包含目前尚待結算的操作；當次待確認內容可由 `history` 查閱。`draws` 集中在實際發牌的事件中，每張包含卡牌 ID 與抽完後的牌庫張數。交換與挖牌的費用使用分數；商店買賣及過關獎勵使用金錢，分別核對。事件時間代表提交時點，涵蓋動畫、閱讀及閒置時間，分析操作節奏時應視為經過時間。
 
-每次取得貓牌分配該場唯一 `cat_instances` 編號，跨關及排序保留；賣掉再買回同名貓牌取得新編號。`cats` 陣列的順序即為效果套用順序。每關摘要保存進關與最後的貓牌順序，結算快照保存當次持有的牌，買賣事件可還原關內持有變動。
+每次取得貓牌分配該場唯一 `cat_instances` 編號，跨關及排序保留；賣掉再買回同名貓牌取得新編號。`cats` 陣列的順序即為效果套用順序。每關摘要保存進關與最後的貓牌順序，結算前的狀態可查當次持有的牌，買賣事件可還原關內持有變動。
 
 ## 結算與牌型
 
-`settle.detail.result` 直接保存正式結算共用的計算結果，包含高牌、牌型、原始分數、逐組處理後分數、額外計分合計、Subtotal、Combo、總分及有序效果事件。原始效果事件保留來源、目標、前後數值、運算、倍率與 Copy Cat 的內層 `calculation`。
+`settle.detail.result` 保存正式結算的計算結果，包含高牌、牌型、原始分數、逐組處理後分數、額外計分合計、Subtotal、Combo、總分及有序效果事件。原始效果事件保留來源、目標、前後數值、運算、倍率與 Copy Cat 的內層 `calculation`。
 
-每組牌型另附參與卡牌 ID 和 `fingerprint`，由牌型種類、方向、格子與卡牌產生。相同一組在同關反覆結算使用相同指紋；延長、移動或換牌後視為新組。`scoring` 與 `excluded_by` 區分成立的有效牌型及獲得計分資格的牌型。
+每次結算的 `result.groups` 保留當次各組的 `group_id`、分數、計分資格 `scoring` 與排除來源 `excluded_by`。用 `group_definitions[group_id]` 查詢牌型種類、方向、依序排列的格子與卡牌 ID，以及由這四項算出的 `fingerprint`。同一組再次結算沿用原 ID，延長、移動或換牌形成新的組合。效果明細中的 `group` 和 `groups` 則索引當次的 `result.groups`，保留效果套用順序。
 
 各關摘要列出每次 `earned`、結算前後累積分數及 `target`，並列出總入帳分、操作扣分、撤銷退款、最後達標比例與分數缺口。牌型摘要的口徑如下：
 
@@ -62,7 +73,7 @@
 | `scoring_settlement_rate` | 該種牌型取得計分資格的結算數／全場正式結算數 |
 | `level_rate` | 出現該種有效牌型的關卡數／已開始關卡數，包含尚未結算的關卡 |
 | `valid_groups`、`scoring_groups` | 各次結算有效組數及取得計分資格的組數，保留既有牌型再次計分 |
-| `new_groups` | 同關首次看到的指紋數，跨關重新計數 |
+| `new_groups` | 同關首次看到的組合 ID 數，跨關重新計數 |
 
 高牌使用 `high > 0` 表示當次有高牌保底收入，參與出現率；高牌的組數欄位維持零。分母為零時比率為 `null`，表示尚無樣本。各牌型可同時出現，因此各種類出現率可合計超過 100%。
 
@@ -72,10 +83,10 @@
 
 各關的 `income.components` 保存固定、速通、利息及核心獎勵明細提供的其他收入，`income.reward` 為其合計，出售收入獨立列為 `income.sale`。`expenses.purchase`、`expenses.reroll` 分別保存購買與重骰支出，貓牌與道具的買賣合併計入，全場 `summary.money` 另列起始金錢。`summary.treats` 列出每種貓點心的購買、使用與出售次數，購買並使用同時計入購買與使用。正常場次可核對「起始金錢＋獎勵＋出售－購買－重骰＝最後持有金錢」。
 
-商店事件以 `before/after.level` 表示通過哪一關後的商店，例如第 3 關後的商店記為 `level: 3, phase: shop`。每次上架保存槽位、卡牌、稀有度、價格及當下 `can_buy`，道具保存類別、品項、價格、`can_buy` 與 `can_buy_and_use`；前後快照保存金錢與持有貓牌，可分析看過、買得起、買下或放棄的商品。新買貓牌在下一關開始時才計入該關的起始構築。
+商店事件的 `level` 代表剛通過的關卡，例如第 3 關後的商店屬於第 3 關。商品陣列索引即槽位，空格保留原位。每格保存商品 ID 與當下的 `can_buy`，道具另存類別與 `can_buy_and_use`。依貓牌 ID 查 `rules.cats.CARDS` 的稀有度與 `rules.shop.CAT_PRICES` 的定價，依點心 ID 查 `rules.treats.TREATS` 的名稱、定價與加分。購買事件各自保存實付金額。一般購買會增加庫存，購買並立即使用會直接提高對應牌型分數，從庫存使用則同時消耗點心並提高分數。新買貓牌在下一關開始時才計入該關的起始構築。
 
 ## 實作與驗證
 
-`run_state.gd` 在成功操作的修改前後發出同步交易訊號；`src/service/run_records/run_recorder.gd` 訂閱訊號並複製狀態。`record_snapshot.gd` 負責 JSON 型別與狀態快照，`record_summary.gd` 從事件產生摘要，`record_store.gd` 保存檔案。`src/scripts/run_records/record_export.gd` 負責自動保存與匯出介面，場景位於 `src/scenes/run_records/`，設定集中於 `src/configs/run_records/record_config.gd`。遊戲預覽沿用既有純計算流程；正式提交結算時才產生紀錄。紀錄元件可以獨立接到核心遊戲狀態，使用原有計分、獎勵與隨機結果。
+`run_state.gd` 在成功操作前後發出同步交易訊號，`src/service/run_records/run_recorder.gd` 在提交時記下事件。`record_snapshot.gd` 擷取當下狀態，`state_delta.gd` 計算與還原變動，`record_groups.gd` 管理組合 ID，`record_summary.gd` 在每筆提交時累計統計。`record_json.gd` 統一產生匯出文字，`record_store.gd` 寫入檔案。`src/scripts/run_records/record_export.gd` 串接自動保存與手動匯出，設定集中於 `src/configs/run_records/record_config.gd`。
 
-`tests/run_records/run_records_test.gd` 驗證操作／撤銷、補牌前快照、正式結算、原始與 Copy Cat 重算、既有牌型重複計分、各關統計、貓牌與道具交易、測試模式、重開與勝敗、不可變快照、檔案覆寫，以及有無訂閱紀錄時的隨機與分數一致性。測試集中於核心邏輯與檔案資料，執行方式為 `godot --headless --path . --script tests/run_records/run_records_test.gd`。
+`tests/run_records/run_records_test.gd` 驗證操作／撤銷、開局與逐筆狀態還原、補牌前手牌、正式結算、原始與 Copy Cat 重算、既有牌型重複計分、各關統計、貓牌與道具交易、測試模式、重開與勝敗、點心購買並使用、共用組合 ID、檔案覆寫，以及有無訂閱紀錄時的隨機與分數一致性。測試集中於核心邏輯與檔案資料，執行方式為 `godot --headless --path . --script tests/run_records/run_records_test.gd`。

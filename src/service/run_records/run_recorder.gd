@@ -6,10 +6,15 @@ signal archived(document: Dictionary)
 const Config = preload("res://src/configs/run_records/record_config.gd")
 const Snapshot = preload("res://src/service/run_records/record_snapshot.gd")
 const Summary = preload("res://src/service/run_records/record_summary.gd")
+const Delta = preload("res://src/service/run_records/state_delta.gd")
+const Groups = preload("res://src/service/run_records/record_groups.gd")
 
 var _game: RefCounted
 var _data: Dictionary = {}
 var _pending: Dictionary = {}
+var _state: Dictionary = {}
+var _groups: Groups
+var _summary: Summary
 var _phase := "play"
 var _started_ms := 0
 var _undo_stack: Array = []
@@ -27,13 +32,17 @@ func _begin(kind: String, detail: Dictionary) -> void:
 			finish("restarted")
 			archived.emit(document())
 		_data = {}
+		_state = {}
+		_groups = Groups.new()
+		_summary = Summary.new()
 		_phase = "play"
 		_undo_stack.clear()
 		_cat_instances.clear()
 		_acquisitions = 0
 		_started_ms = Time.get_ticks_msec()
-	_pending = {"kind": kind, "detail": Snapshot.json_value(detail),
-		"before": {} if kind == "start" else _state()}
+	_pending = {"kind": kind, "detail": Snapshot.json_value(detail)}
+	if kind == "settle":
+		_groups.encode(_pending.detail.result.groups, _game.board)
 	if kind == "undo":
 		_pending.detail.undo_event = _undo_stack.pop_back()
 
@@ -48,8 +57,7 @@ func _commit() -> void:
 			"engine_version": Engine.get_version_info().string,
 			"game_version": ProjectSettings.get_setting("application/config/version", "unversioned"),
 			"rules_hash": JSON.stringify(config, "", true).sha256_text(), "rules": config,
-			"seeds": {"deck": str(_game.deck.rng.seed), "shop": str(_game.shop.rng.seed)},
-			"events": []}
+			"seeds": {"deck": str(_game.deck.rng.seed), "shop": str(_game.shop.rng.seed)}}
 		for id in _game.cats.ids:
 			_acquire(id)
 	if kind in ["start", "advance"]:
@@ -68,39 +76,31 @@ func _commit() -> void:
 		_data.outcome = "won" if _game.status == _game.Status.WON else "lost"
 		_data.ended_at = Time.get_datetime_string_from_system(true)
 		_data.elapsed_ms = Time.get_ticks_msec() - _started_ms
+	var current := Snapshot.capture(_game, _phase)
+	current.cat_instances = _cat_instances.duplicate()
+	if kind == "start":
+		_data.initial_state = current
+		_data.group_definitions = _groups.definitions
+		_data.events = []
+	else:
+		_pending.changes = Delta.between(_state, current)
 	_pending.id = _data.events.size() + 1
 	_pending.elapsed_ms = Time.get_ticks_msec() - _started_ms
-	_pending.after = _state()
 	if kind in ["start", "advance", "discard", "settle"]:
 		_pending.detail.draws = Snapshot.json_value(_game.last_draw)
 	if kind in ["place", "swap", "dig"]:
 		_undo_stack.append(_pending.id)
 	if kind in ["settle", "advance"]:
 		_undo_stack.clear()
-	if kind == "settle":
-		_enrich_groups(_pending)
+	_summary.record(_pending, _state, current, _groups.definitions)
 	_data.events.append(_pending)
-	_data.final_state = _pending.after.duplicate(true)
+	_state = current
 	_pending = {}
 	updated.emit()
 
 func _acquire(id: String) -> void:
 	_acquisitions += 1
 	_cat_instances[id] = _acquisitions
-
-func _state() -> Dictionary:
-	var state := Snapshot.capture(_game, _phase)
-	state.cat_instances = _cat_instances.duplicate()
-	return state
-
-func _enrich_groups(event: Dictionary) -> void:
-	for group in event.detail.result.groups:
-		group.cards = []
-		for cell in group.cells:
-			for placed in event.before.board:
-				if placed.cell == cell:
-					group.cards.append(placed.card)
-		group.fingerprint = JSON.stringify([group.kind, group.direction, group.cells, group.cards]).sha256_text()
 
 func finish(reason: String) -> void:
 	if _data.is_empty() or _data.outcome != "in_progress":
@@ -115,5 +115,5 @@ func document() -> Dictionary:
 		return {}
 	var result: Dictionary = _data.duplicate(true)
 	result.elapsed_ms = result.get("elapsed_ms", Time.get_ticks_msec() - _started_ms)
-	result.summary = Summary.build(result.events)
+	result.summary = _summary.document()
 	return result
