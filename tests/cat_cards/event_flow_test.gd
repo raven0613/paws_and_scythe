@@ -81,7 +81,8 @@ func _check_order(result: Dictionary, ids: Array) -> void:
 	_check(reveals.size() == (1 if not scoring.is_empty() else 0), "Scoring groups are revealed once per settlement")
 	for slot in reveals:
 		_check(events[slot].groups == scoring, "Reveal lists every scoring group in combo order")
-		_check(events.slice(0, slot).all(func(e): return e.kind in ["selection", "high"]), "Reveal follows selection and high cards")
+		var opening: Callable = func(e): return e.kind in ["selection", "high"] or (e.kind == "effect" and Catalog.CARDS[e.card].stage == "high")
+		_check(events.slice(0, slot).all(opening), "Reveal follows selection, high cards and their multipliers")
 	var row_work: Array = range(events.size()).filter(func(i): return events[i].kind == "effect" and events[i].target == "group")
 	var award_slots: Array = range(events.size()).filter(func(i): return events[i].kind == "group_award")
 	if not row_work.is_empty() and not award_slots.is_empty():

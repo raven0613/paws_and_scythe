@@ -15,7 +15,7 @@ static func tier(total: float, level_target: float, forced: int = Config.FORCE_H
 	return maxi(earned, forced)
 
 static func central_change(event: Dictionary) -> bool:
-	var central: bool = event.kind in ["high", "group_award", "combo_apply"] or (event.kind == "effect" and event.get("target", "") in ["subtotal", "total"])
+	var central: bool = event.kind in ["high", "group_award", "combo_apply", "release"] or (event.kind == "effect" and event.get("target", "") in ["subtotal", "total"])
 	return central and event.before != event.after
 
 static func last_central_event(events: Array) -> int:

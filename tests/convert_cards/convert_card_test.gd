@@ -2,6 +2,8 @@ extends SceneTree
 
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
+const Materials = preload("res://src/configs/card_marks/material_catalog.gd")
+const Seals = preload("res://src/configs/card_marks/seal_catalog.gd")
 const Shop = preload("res://src/configs/shop/shop_config.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
@@ -10,6 +12,7 @@ const ItemMarket = preload("res://src/service/shop/item_market.gd")
 var failures := 0
 var scratch := {"kind": "convert", "id": "scratch"}
 var recycle := {"kind": "convert", "id": "recycle"}
+var dynamite := {"kind": "convert", "id": "dynamite"}
 
 func _init() -> void:
 	_test_catalog()
@@ -19,10 +22,19 @@ func _init() -> void:
 	_test_recycle_income()
 	_test_floor()
 	_test_targets()
+	_test_dynamite()
+	_test_material_stamp()
+	_test_seal_stamp()
 	print("Convert cards: %d failures" % failures)
 	quit(1 if failures else 0)
 
 func _test_catalog() -> void:
+	for material in Materials.MATERIALS:
+		var item := {"kind": "convert", "id": Converts.material_id(material)}
+		_check(ItemMarket.price(item) == Converts.MATERIAL_PRICE and Items.target(item) == "card", "Material cards share one price: " + material)
+	for seal in Seals.SEALS:
+		var item := {"kind": "convert", "id": Converts.seal_id(seal)}
+		_check(ItemMarket.price(item) == Converts.SEAL_PRICES[Seals.SEALS[seal].rarity], "Seal cards are priced by rarity: " + seal)
 	for id in Converts.CARDS:
 		var item := {"kind": "convert", "id": id}
 		_check(ItemMarket.price(item) == Converts.CARDS[id].price and ItemMarket.sell_price(item) == Shop.ITEM_SELL_PRICES.convert, "Conversion cards use catalog prices: " + id)
@@ -115,6 +127,53 @@ func _test_targets() -> void:
 	_check(not game.can_buy_item(0, true), "Conversion cards cannot be bought for immediate use")
 	game.sell_item(0)
 	_check(game.can_buy_item(0, false), "Conversion cards can be bought into the item area")
+
+# 炸藥包放在空格，去除上下左右沒有上鎖的牌並放進棄牌堆；不算挖牌，先確認前面的操作。
+func _test_dynamite() -> void:
+	var game := _game([dynamite])
+	for cell in [Vector2i.ZERO, Vector2i(1, -1), Vector2i(1, 1), Vector2i(2, 0)]:
+		game.board[cell] = game.deck.draw_pile.pop_back()
+	game.place(game.hand[0], Vector2i.LEFT)
+	game.board[Vector2i(2, 0)].material = "chain"
+	var target := Vector2i.RIGHT
+	_check(not game.can_apply_item(0, Vector2i.ZERO) and not game.can_apply_item(0, Vector2i(5, 5)), "Dynamite needs an empty cell next to a removable card")
+	var removed: Array = [game.board[Vector2i(1, -1)], game.board[Vector2i(1, 1)], game.board[Vector2i.ZERO]]
+	_check(game.apply_item(0, target), "Dynamite blasts around an empty cell")
+	_check(removed.all(func(card): return game.deck.discard_pile.has(card) and not game.board.values().has(card)), "Blasted cards move to the discard pile")
+	_check(game.board.has(Vector2i(2, 0)) and game.digs_used == 0 and game.history.is_empty(), "Chains stay, digs stay unused and earlier operations are confirmed")
+
+# 材質轉換牌可作用在手牌或場上的牌並取代原本的材質；相同材質的牌不能再蓋，場上滿格時紙箱不能換成計入容量的材質。
+func _test_material_stamp() -> void:
+	var chain := {"kind": "convert", "id": Converts.material_id("chain")}
+	var box := {"kind": "convert", "id": Converts.material_id("box")}
+	var game := _game([chain, box])
+	var held: Card = game.hand[0]
+	_check(game.apply_item(0, held) and held.material == "chain", "A material card marks a hand card")
+	game.items.insert(0, chain.duplicate())
+	_check(not game.can_apply_item(0, held), "The same material cannot be applied twice")
+	game.items.remove_at(0)
+	game.level = Rules.LEVEL_TARGETS.size()
+	for i in Rules.BOARD_LIMIT:
+		game.board[Vector2i(i, 0)] = game.deck.draw_pile.pop_back()
+	var crate: Card = game.deck.draw_pile.pop_back()
+	crate.material = "box"
+	game.board[Vector2i(Rules.BOARD_LIMIT, 0)] = crate
+	game.items.append(chain.duplicate())
+	_check(not game.can_apply_item(1, crate), "A box on a full board keeps its uncounted material")
+	_check(game.apply_item(0, held) and held.material == "box", "A box replaces the chain")
+
+# 印章轉換牌取代原本的印章，換掉撲滿時清掉它的儲存；蓋上電池時次數從印章目錄開始。
+func _test_seal_stamp() -> void:
+	var piggy := {"kind": "convert", "id": Converts.seal_id("piggy")}
+	var train := {"kind": "convert", "id": Converts.seal_id("train")}
+	var battery := {"kind": "convert", "id": Converts.seal_id("battery")}
+	var game := _game([piggy, train, battery])
+	game.place(game.hand[0], Vector2i.ZERO)
+	var card: Card = game.board[Vector2i.ZERO]
+	_check(game.apply_item(0, card) and card.seal == "piggy" and game.history.is_empty(), "A seal card marks a board card and confirms earlier operations")
+	game.savings[card] = 10.0
+	_check(game.apply_item(0, card) and card.seal == "train" and not game.savings.has(card), "A new seal replaces the piggy and its savings")
+	_check(game.apply_item(0, card) and card.charges == Seals.SEALS.battery.charges, "A battery starts its countdown")
 
 func _game(items: Array) -> RefCounted:
 	var game = Run.new()

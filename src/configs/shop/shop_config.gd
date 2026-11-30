@@ -10,9 +10,13 @@ const REROLL_STEP = 1
 # 每格獨立依權重抽稀有度；抽中的稀有度沒有可上架的貓牌時，依 RARITY_ORDER 先往低稀有度、再往高稀有度遞補。
 const RARITY_ORDER = ["R", "SR", "SSR"]
 const RARITY_WEIGHTS = {"R": 70, "SR": 25, "SSR": 5}
-# 道具區每格獨立依 ITEM_WEIGHTS 抽出類別，再依該類別的品項權重抽出一項，同次商店的品項各異。
+# 道具區每格獨立依 ITEM_WEIGHTS 抽出類別，再依該類別的品項權重抽出一項，同次商店的品項各異；
+# 轉換牌的材質與印章各合成一項，權重與抽法見 convert_catalog.gd。
 # 抽中的類別沒有可上架的品項時該格留空，各類別的出現率因此只取決於自己的權重。
 const ITEM_WEIGHTS = {"convert": 70, "treat": 30}
+# 抽卡機每抽一次的固定價格，材質與印章相同；抽到的轉換牌放進轉換牌區。
+const GACHA_PRICE = 4
+const GACHA_FAMILIES = ["material", "seal"]
 # 道具賣價依類別，買價依每個品項各自設定。
 const ITEM_SELL_PRICES = {"treat": 1, "convert": 1}
 # 貓牌賣價依稀有度；買價依每張貓牌各自設定。
@@ -54,4 +58,21 @@ const CAT_PRICES = {
 	"straight_flushes": 5,
 	"chain": 6,
 	"snowball": 8,
+	"culling": 8,
+	"sacrifice": 9,
+	"elite": 8,
+	"slim": 5,
+	"island_lord": 8,
+	"old_tree": 9,
+	"steadfast": 5,
+	"rooted": 5,
+	"locksmith": 6,
+	"late_bloomer": 8,
+	"handy": 6,
+	"demolition": 9,
+	"seasoned": 6,
+	"shifter": 8,
+	"stray": 8,
+	"aloof": 9,
+	"scattered": 8,
 }

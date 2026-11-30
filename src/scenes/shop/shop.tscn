@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://src/scripts/shop/shop_box.gd" id="2_box"]
 
 [node name="shop" type="Control"]
-editor_description = "商店覆蓋牌陣區；四個方塊的位置與尺寸可在編輯器調整，區內格子依格數水平置中。"
+editor_description = "商店覆蓋牌陣區；五個方塊的位置與尺寸可在編輯器調整，區內格子依格數水平置中。"
 visible = false
 layout_mode = 3
 anchors_preset = 15
@@ -35,7 +35,7 @@ script = ExtResource("2_box")
 section = 0
 
 [node name="item_box" type="Panel" parent="."]
-editor_description = "轉換牌／任務單／貓點心區，依機率上架貓點心，格數與機率由 shop_config.gd 設定。"
+editor_description = "轉換牌／任務單／貓點心區，依機率上架轉換牌與貓點心，格數與機率由 shop_config.gd 設定。"
 layout_mode = 0
 offset_left = 595.0
 offset_top = 56.0
@@ -43,6 +43,30 @@ offset_right = 875.0
 offset_bottom = 292.0
 script = ExtResource("2_box")
 section = 1
+
+[node name="gacha_box" type="Panel" parent="."]
+editor_description = "抽卡機，兩個按鈕分別抽材質與印章；價格與抽法由 shop_config.gd 與 convert_catalog.gd 設定。"
+layout_mode = 0
+offset_left = 885.0
+offset_top = 56.0
+offset_right = 1085.0
+offset_bottom = 292.0
+script = ExtResource("2_box")
+section = 3
+
+[node name="material" type="Button" parent="gacha_box"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 146.0
+offset_right = 180.0
+offset_bottom = 182.0
+
+[node name="seal" type="Button" parent="gacha_box"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 190.0
+offset_right = 180.0
+offset_bottom = 226.0
 
 [node name="pack_box" type="Panel" parent="."]
 editor_description = "卡包區，目前為空格，格數由 shop_config.gd 設定。"

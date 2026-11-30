@@ -1,10 +1,13 @@
 extends Node
 
+signal _together_finished
+
 const Config = preload("res://src/configs/playing_card/action_animation_config.gd")
 const FlightConfig = preload("res://src/configs/playing_card/flight_animation_config.gd")
 const Flight = preload("res://src/scripts/playing_card/flight/card_flight.gd")
 const Math = preload("res://src/service/playing_card/flight_math.gd")
 const DigMotion = preload("res://src/service/playing_card/dig_motion.gd")
+const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
 var _dig_paths: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
@@ -101,6 +104,30 @@ func play_undo_dig(card: Control) -> void:
 	await timeline.finished
 	flight.finish()
 	_restore(card, pose)
+
+# 炸藥包與黑洞去除的牌同時沿挖牌的拋物線退場，全部離開畫面後返回。
+func play_blast(cards: Array) -> void:
+	await play_together(cards.map(func(card: Control): return play_dig.bind(card)))
+
+# 同時播放多段演出，最後一段完成的同一幀返回。
+func play_together(motions: Array) -> void:
+	if motions.is_empty():
+		return
+	var pending := [motions.size()]
+	for motion in motions:
+		_then(motion, func():
+			pending[0] -= 1
+			if pending[0] == 0:
+				_together_finished.emit())
+	await _together_finished
+
+func _then(motion: Callable, done: Callable) -> void:
+	await motion.call()
+	done.call()
+
+# 蓋上材質或印章、年輪成長時，牌彈跳一次。
+func play_pop(card: Control) -> void:
+	await PopBurst.play(self, card, Config.STAMP_POP_SCALE, Config.STAMP_POP).finished
 
 # 永久刪除：牌原地抬起放大，再旋轉縮小到零後隱藏。
 func play_delete(card: Control) -> void:

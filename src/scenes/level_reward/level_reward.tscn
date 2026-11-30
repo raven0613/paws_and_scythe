@@ -22,7 +22,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="pivot" type="Control" parent="."]
-editor_description = "面板中心，預設與商店四個方塊的中心對齊；落下、傾斜與壓縮回彈作用於此節點，位置可在編輯器調整。"
+editor_description = "面板中心，預設與商店貓牌區、道具區、卡包區及操作區四個方塊的中心對齊；落下、傾斜與壓縮回彈作用於此節點，位置可在編輯器調整。"
 layout_mode = 0
 offset_left = 580.0
 offset_top = 298.0

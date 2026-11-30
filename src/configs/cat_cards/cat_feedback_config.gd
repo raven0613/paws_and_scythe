@@ -9,8 +9,12 @@ const HOVER_PERSPECTIVE = 260.0
 const HOVER_TILT_FOLLOW = 14.0
 const HOVER_RELEASE_DURATION = 0.16
 const TARGET_NAMES = {"group": "牌型分數", "subtotal": "總分", "multiplier": "Combo 倍率", "total": "總分"}
+# 讀取累積計量的貓牌在說明最後列出目前的加成：加分與 Combo 倍率加成顯示 +N，倍率顯示 xN。
 const CURRENT_AMOUNT_TEXT = "目前為 +%s"
-const CURRENT_AMOUNT_MEASURES = ["settlements", "operations", "level_operations", "discards_used", "discards_left"]
+const CURRENT_MULTIPLIER_TEXT = "目前為 x%s"
+const CURRENT_AMOUNT_MEASURES = ["settlements", "operations", "level_operations", "discards_used", "discards_left",
+	"deletions", "level_deletions", "missing_cards", "steady_digs", "level_steady_digs", "razed_score", "level_razed_score",
+	"intact_settlements", "level_intact_settlements", "high_triggers", "level_high_triggers"]
 # 維持原樣的 Copy Cat 在說明最後列出依目前順序下一關會變成的貓牌。
 const NEXT_FORM_TEXT = "下一關將變成：%s"
 # 效益倍數大於 1 時在效果說明後方接 BOOST_TAG，小於 1 時接 REDUCE_TAG，各自以淺色字顯示；倍數為 1 時不標示。
@@ -20,3 +24,12 @@ const BOOST_TAG_COLOR = Color("9ee6a0")
 const REDUCE_TAG_COLOR = Color("ff9e94")
 const SELECTION_FLOW = "%s / 最高分牌型保留得分與 Combo"
 const EXCLUSION_TEXT = "%s：此組得分與 Combo 為零"
+# Combo 明細的分數拆解：牌點、牌型達成與材質和印章的加分相加；有材質、印章或老樹貓的倍率時先列合計，再列各倍率與原始分數。
+# 老樹貓的倍率標出連續得分的次數。
+const SUM_TEXT = "牌點 %s + 牌型達成 %s"
+const MARK_ADD_TEXT = " + 材質與印章 %s"
+const TOTAL_TEXT = " = %s"
+const ORIGINAL_TEXT = " = 原始分數 %s"
+const BOOST_TEXT = "%s ×%s"
+const AGING_TEXT = "%s ×%s（連續得分 %d 次）"
+const BOOSTED_TEXT = "%s → 原始分數 %s"

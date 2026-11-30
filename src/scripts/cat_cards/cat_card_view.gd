@@ -74,7 +74,8 @@ func configure(id: String, state: Dictionary, potency := 1.0, upcoming := "") ->
 	description_text = Catalog.description(form_id, overrides) + _potency_tag(potency)
 	if Config.CURRENT_AMOUNT_MEASURES.has(definition.get("measure")):
 		var amount := Effects.amount(definition, state, -1, potency)
-		description_text += "\n" + Config.CURRENT_AMOUNT_TEXT % Numbers.precise(amount)
+		var current: String = Config.CURRENT_AMOUNT_TEXT if definition.op == "add" else Config.CURRENT_MULTIPLIER_TEXT
+		description_text += "\n" + current % Numbers.precise(amount)
 	if not upcoming.is_empty():
 		description_text += "\n" + Config.NEXT_FORM_TEXT % Catalog.CARDS[upcoming].name
 

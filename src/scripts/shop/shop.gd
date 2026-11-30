@@ -3,6 +3,7 @@ extends Control
 signal buy_requested(slot: int)
 signal item_buy_requested(slot: int)
 signal item_use_requested(slot: int)
+signal gacha_requested(family: String)
 signal reroll_requested
 signal next_requested
 
@@ -17,10 +18,12 @@ const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
 const Slot = preload("res://src/scripts/shop/shop_slot.gd")
 const CatSlot = preload("res://src/scripts/shop/cat_slot.gd")
 const ItemSlot = preload("res://src/scripts/shop/item_slot.gd")
+const ItemScenes = preload("res://src/scripts/items/item_scenes.gd")
 
 @onready var _cat_box: Panel = $cat_box
 @onready var _item_box: Panel = $item_box
-@onready var _boxes: Array = [_cat_box, _item_box, $pack_box, $action_box]
+@onready var _gacha_box: Panel = $gacha_box
+@onready var _boxes: Array = [_cat_box, _item_box, _gacha_box, $pack_box, $action_box]
 @onready var _reroll: Button = $action_box/reroll
 @onready var _next: Button = $action_box/next
 @onready var _owned: Label = $action_box/owned
@@ -41,6 +44,10 @@ func _ready() -> void:
 	for index in _item_box.slots.size():
 		_item_box.slots[index].buy_pressed.connect(func(): item_buy_requested.emit(index))
 		_item_box.slots[index].use_pressed.connect(func(): item_use_requested.emit(index))
+	for family in Rules.GACHA_FAMILIES:
+		var button: Button = _gacha_box.get_node(family)
+		BoxStyle.apply_button(button, Config.ACTION_BUTTON_SIZE)
+		button.pressed.connect(func(): gacha_requested.emit(family))
 	_reroll.pressed.connect(func(): reroll_requested.emit())
 	_next.pressed.connect(func(): next_requested.emit())
 
@@ -68,6 +75,10 @@ func refresh(game: RefCounted) -> void:
 		if not item.is_empty():
 			var price := ItemMarket.price(item)
 			_item_box.slots[index].update(item, game.hand_bonuses, price, game.money >= price, game.items_full())
+	for family in Rules.GACHA_FAMILIES:
+		var button: Button = _gacha_box.get_node(family)
+		button.text = Config.GACHA_TEXTS[family] % Rules.GACHA_PRICE
+		button.disabled = not game.can_draw_mark()
 	_reroll.text = Config.REROLL_TEXT % game.shop.reroll_cost()
 	_reroll.disabled = not game.can_reroll()
 	_owned.text = Config.OWNED_TEXT % [game.cats.ids.size(), Catalog.MAX_EQUIPPED]
@@ -86,11 +97,31 @@ func item_slot(slot: int) -> Control:
 func reroll_center() -> Vector2:
 	return _reroll.get_global_rect().get_center()
 
+func gacha_center(family: String) -> Vector2:
+	return _gacha_box.get_node(family).get_global_rect().get_center()
+
 # 買下的商品放大後沿弧線旋轉飛到 target，原格同時顯示已售出。
 func play_buy(source: Control, target: Rect2) -> void:
-	var rect: Rect2 = source.good_rect()
+	play_sold(source)
+	await _fly_goods(source.good_texture(), source.good_rect(), target)
+
+# 抽到的轉換牌在抽卡機中央彈出並停留，再沿弧線旋轉飛到 target。
+func play_gacha(item: Dictionary, target: Rect2) -> void:
+	var view := ItemScenes.instantiate(item)
+	view.position = Config.GACHA_CARD_POSITION
+	_gacha_box.add_child(view)
+	view.configure(item, {})
+	view.hide_for_arrival()
+	view.play_arrival()
+	await get_tree().create_timer(Config.GACHA_REVEAL).timeout
+	var rect: Rect2 = view.art_rect()
+	var texture: Texture2D = view.art_texture()
+	view.queue_free()
+	await _fly_goods(texture, rect, target)
+
+func _fly_goods(texture: Texture2D, rect: Rect2, target: Rect2) -> void:
 	var flyer := TextureRect.new()
-	flyer.texture = source.good_texture()
+	flyer.texture = texture
 	flyer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	flyer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flyer.z_as_relative = false
@@ -99,7 +130,6 @@ func play_buy(source: Control, target: Rect2) -> void:
 	flyer.size = rect.size
 	flyer.pivot_offset = rect.size / 2
 	flyer.global_position = rect.position
-	play_sold(source)
 	var flight := create_tween()
 	flight.tween_property(flyer, "scale", Vector2.ONE * Config.LIFT_SCALE, Config.LIFT_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	flight.tween_method(_fly.bind(flyer, rect.position, target.position), 0.0, 1.0, Config.FLIGHT_DURATION)

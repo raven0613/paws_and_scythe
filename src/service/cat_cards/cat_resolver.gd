@@ -5,9 +5,10 @@ const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
 const Context = preload("res://src/service/cat_cards/effect_context.gd")
 const Effects = preload("res://src/service/cat_cards/effect_rules.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
+const MarkCombo = preload("res://src/service/card_marks/mark_combo.gd")
 
 # 純計算：結果及事件共用完整精度，預覽與演出讀取相同快照。
-# 事件依演出順序排列：得分資格、高牌保底、得分牌型亮相、各組貓牌加成、依序入帳、整次與總分效果。
+# 事件依演出順序排列：得分資格、高牌保底與高牌保底分的倍率、得分牌型亮相、各組貓牌加成、依序入帳、霓虹框的 Combo 倍率、整次與總分效果。
 # 效益依持有位置的效益倍數調整，數值類事件以 potency 記錄套用的倍數。
 # 每張貓牌依目前形態發動；事件的 source 為發動的持有貓牌，card 為該牌目前形態的卡池 ID。
 static func resolve(raw: Dictionary, board: Dictionary, ids: Array, state: Dictionary) -> Dictionary:
@@ -39,6 +40,9 @@ static func resolve(raw: Dictionary, board: Dictionary, ids: Array, state: Dicti
 		var high := _event("high", "", "subtotal", 0, raw.high)
 		high.cards = raw.high_cards.duplicate(true)
 		result.events.append(high)
+	for id in _ordered(ids, "high", context):
+		if Effects.eligible(context.cards[id], context, -1):
+			_apply_global(result, context.cards[id], context, id)
 	if not scoring.is_empty():
 		var reveal := _event("reveal", "", "group", 0, 0)
 		reveal.groups = scoring.duplicate()
@@ -53,6 +57,7 @@ static func resolve(raw: Dictionary, board: Dictionary, ids: Array, state: Dicti
 	result.events.append_array(_group_pass(result, context, ids, scoring))
 	for index in scoring:
 		_award_group(result, context, index)
+	MarkCombo.apply(result, board)
 	for id in _ordered(ids, "settlement", context):
 		var effect: Dictionary = context.cards[id]
 		if Effects.eligible(effect, context, -1):

@@ -19,6 +19,8 @@ const HighPops = preload("res://src/scripts/score/high_card_pops.gd")
 const ShowcaseConfig = preload("res://src/configs/score/showcase_config.gd")
 const ShowcaseMotion = preload("res://src/service/score/showcase_motion.gd")
 const ShowcaseCards = preload("res://src/scripts/playing_card/showcase_card_animator.gd")
+const ActionConfig = preload("res://src/configs/playing_card/action_animation_config.gd")
+const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
 const TOTAL_WAVE = -1
 var _score: Control
 var _combo: Control
@@ -64,6 +66,8 @@ func play(result: Dictionary, current_score: float) -> void:
 		row.prepare_settlement()
 		row.modulate = Color.WHITE
 		row.score = result.groups[index].original_score
+	for index in result.releases.size():
+		_release_row(index).prepare_settlement()
 	_timeline = create_tween()
 	_apply_speed()
 	_last_central = Celebration.last_central_event(result.events)
@@ -87,8 +91,8 @@ static func _segment_end(events: Array, start: int) -> int:
 	return end
 
 static func _same_segment(first: Dictionary, event: Dictionary) -> bool:
-	if first.kind == "group_award":
-		return event.kind == "group_award"
+	if first.kind in ["group_award", "release"]:
+		return event.kind == first.kind
 	return _is_group_effect(first) and _is_group_effect(event) and event.activation == first.activation
 
 static func _is_group_effect(event: Dictionary) -> bool:
@@ -113,6 +117,10 @@ func _append_segment(events: Array, start: int, end: int) -> void:
 		"group_award":
 			var after_rows: bool = start > 0 and _is_group_effect(events[start - 1])
 			_append_awards(events.slice(start, end), final, after_rows)
+		"release":
+			_append_releases(events.slice(start, end), final)
+		"mark":
+			_append_mark(first, final)
 		"combo_apply":
 			_append_count(_score.get_node("number"), first.after, Config.COUNT_DURATION, final,
 				_score.get_node("combo_counter").multiplier_hit.bind(Config.COUNT_DURATION))
@@ -218,6 +226,28 @@ func _append_awards(events: Array, final: bool, after_rows: bool) -> void:
 	_timeline.tween_callback(counter.finish_count)
 	if not final:
 		_append_central_feedback(false)
+
+# 撲滿條排在所有倍率之後依序發射粒子，抵達時中央接續加上釋放的分數，不推進 Combo 組數。
+func _append_releases(events: Array, final: bool) -> void:
+	var schedule := AwardSchedule.build(events.size(), Config.AWARD_INTERVAL, Config.AWARD_FLIGHT_DURATION)
+	_append_relay(schedule, events.map(func(event): return event.after), [])
+	for index in events.size():
+		var row_index: int = _result.groups.size() + events[index].index
+		_append_launch(_release_row(events[index].index), row_index, schedule[index].launch)
+	_timeline.tween_callback(_score.get_node("number").finish_count)
+	if not final:
+		_append_central_feedback(false)
+
+# 霓虹框的牌在場上彈跳一次，Combo 倍率接著跑到新的數值。
+func _append_mark(event: Dictionary, final: bool) -> void:
+	_timeline.tween_callback(_pop_card.bind(event.cell))
+	_append_count(_score.get_node("combo_counter"), event.after, CatActivation.COUNT_DURATION, final)
+
+func _pop_card(cell: Vector2i) -> void:
+	PopBurst.play(self, _board.card_at(cell), ActionConfig.STAMP_POP_SCALE, ActionConfig.STAMP_POP)
+
+func _release_row(index: int) -> Control:
+	return _combo.get_row(_result.groups.size() + index)
 
 func _append_launch(row: Control, key: int, launch: float) -> void:
 	_timeline.parallel().tween_callback(_fly_row.bind(row, key)).set_delay(launch)

@@ -8,10 +8,12 @@ static func eligible(effect: Dictionary, context: Dictionary, index: int) -> boo
 		"untouched": return context.get("swaps", 0) == 0 and context.get("digs", 0) == 0
 		"hole": return context.geometry.hole
 		"islands": return context.geometry.islands > effect.threshold and context.geometry.all_islands_scoring
+		"thin_deck": return context.get("missing_cards", 0) > 0
 		"small": return context.longest <= effect.limit and context.lowest_points > effect.points
 		"unique": return count >= effect.minimum and context.kinds.size() == count
 		"highest": return index == context.highest
 		"dragon": return index == context.dragon
+		"relocated": return context.groups[index].fresh and context.groups[index].moved
 		"longest": return context.groups[index].cells.size() == context.longest and context.longest > effect.threshold
 		"kind": return context.groups[index].kind == effect.kind
 		_: return context.facts[index][effect.condition]
@@ -27,8 +29,15 @@ static func _base(effect: Dictionary, context: Dictionary, index: int) -> float:
 		return maxf(effect.floor, effect.value - effect.fade * maxi(0, context.scoring.size() - 1))
 	var units := 1.0
 	match effect.measure:
-		"discards_used", "discards_left", "operations", "level_operations": units = context.get(effect.measure, 0)
+		"discards_used", "discards_left", "operations", "level_operations", "deletions", "level_deletions", "missing_cards", \
+				"steady_digs", "level_steady_digs", "razed_score", "level_razed_score", \
+				"intact_settlements", "level_intact_settlements", "high_triggers", "level_high_triggers":
+			units = context.get(effect.measure, 0)
+		"stood": units = context.groups[index].stood
+		"locked_cards": units = context.facts[index].locked
+		"phase": return effect.early if context.get("settlements", 0) < effect.turns else effect.late
 		"strays": units = context.geometry.strays
+		"lone_islands": units = context.geometry.lone_islands
 		"consecutive": units = context.facts[index].consecutive
 		"cards": units = context.groups[index].cells.size()
 		"extended_count":
@@ -44,11 +53,15 @@ static func _base(effect: Dictionary, context: Dictionary, index: int) -> float:
 		"excess_length": units = context.groups[index].cells.size() - effect.threshold
 	return effect.value * units
 
-# 效益乘上 potency：加分與倍率加成直接相乘，乘法只放大超過 1 的部分，因此 x1.5 加倍為 x2、減半為 x1.25。
+# 效益乘上 potency：加分與倍率加成直接相乘；乘法大於 1 時放大超過 1 的部分，因此 x1.5 加倍為 x2、減半為 x1.25；
+# 小於 1 時扣掉的部分除以 potency，因此 x0.5 加倍為 x0.75、減半為 x0，最低為 x0。
 static func boost(op: String, value: float, potency: float) -> float:
 	match op:
 		"add", "scale": return value * potency
-		"multiply": return 1.0 + (value - 1.0) * potency
+		"multiply":
+			if value >= 1.0:
+				return 1.0 + (value - 1.0) * potency
+			return maxf(0.0, 1.0 - (1.0 - value) / potency)
 	return value
 
 # 卡面數值隨效益調整；倍率隨計量變化的乘法維持卡面原值，由效益標示呈現加倍或減半。

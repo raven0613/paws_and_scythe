@@ -40,3 +40,6 @@ const DELETE_LIFT_HEIGHT = 0.2
 const DELETE_LIFT_DURATION = 0.14
 const DELETE_SHRINK_DURATION = 0.26
 const DELETE_SPIN = 2.4
+# 蓋上材質或印章的牌放大到 STAMP_POP_SCALE 再回彈並抖動。
+const STAMP_POP_SCALE = 1.2
+const STAMP_POP = {"rise": 0.1, "settle": 0.4, "shake": 0.32, "tilt": 0.12, "cycles": 4.0, "decay": 1.6}

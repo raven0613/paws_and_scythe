@@ -4,6 +4,7 @@ const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Layout = preload("res://src/service/cat_card_area/cat_card_layout.gd")
 const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
+const Effects = preload("res://src/service/cat_cards/effect_rules.gd")
 
 # 規則依每張貓牌目前的形態判定；forms 為 Copy Cat 本關變成的對象。
 # 每張持有貓牌的效益倍數；上下舖依貓牌區的實際排別，讓上排其他數值類貓牌乘上 upper、下排乘上 lower。
@@ -35,6 +36,31 @@ static func board_limit(ids: Array, forms: Dictionary = {}) -> int:
 	for id in ids:
 		limit += Forms.definition(id, forms).get("rules", {}).get("capacity_delta", 0)
 	return limit
+
+# 只修改規則、沒有數值的貓牌，例如淘汰貓的 first_dig_deletes。
+static func has_rule(ids: Array, forms: Dictionary, key: String) -> bool:
+	return ids.any(func(id): return Forms.definition(id, forms).get("rules", {}).get(key, false))
+
+# 可以觸發高牌保底分的牌：本次新出的牌；持有流浪貓時為場上所有的牌，未參與牌型的牌每次結算都觸發。
+static func high_sources(ids: Array, forms: Dictionary, board: Dictionary, played: Array) -> Array:
+	return board.values() if has_rule(ids, forms, "strays_high") else played
+
+# 規則數值逐張相加，例如歷練貓的 moved_bonus；Copy Cat 變成同一張時再加一次。
+static func rule_sum(ids: Array, forms: Dictionary, key: String) -> int:
+	var total := 0
+	for id in ids:
+		total += Forms.definition(id, forms).get("rules", {}).get(key, 0)
+	return total
+
+# 老樹貓每連續得分一次乘上的倍數，依各張的效益調整後相乘。
+static func aging(ids: Array, forms: Dictionary = {}) -> float:
+	var potencies := potency(ids, forms)
+	var factor := 1.0
+	for id in ids:
+		var definition: Dictionary = Forms.definition(id, forms)
+		if definition.stage == "original":
+			factor *= Effects.boost(definition.op, definition.value, potencies[id])
+	return factor
 
 static func selection_source(ids: Array, forms: Dictionary = {}) -> String:
 	for id in ids:

@@ -30,25 +30,27 @@ static func build(raw: Dictionary, board: Dictionary, state: Dictionary, scoring
 		if group.cells.size() > context.longest:
 			context.longest = group.cells.size()
 			context.dragon = index
-		var ranks: Array = []
-		var suits: Array = []
-		var colors: Array = []
+		# 點數讀取成立牌型時採用的點數；當作任何花色的牌符合同花與任一顏色的紅黑交替。
+		var ranks: Array = group.ranks
+		var suits := {}
+		var phases := {}
 		var crossing := false
-		for cell in group.cells:
+		var locked := 0
+		for position in group.cells.size():
+			var cell: Vector2i = group.cells[position]
 			var card: Card = board[cell]
-			ranks.append(card.rank)
-			suits.append(card.suit)
-			colors.append(card.is_red())
+			if not card.wild_suit():
+				suits[card.suit] = true
+				phases[card.is_red() != (position % 2 == 1)] = true
 			crossing = crossing or uses.get(cell, 0) > 1
+			locked += 1 if card.locked() else 0
 		var consecutive := 0
-		var alternating := true
-		for i in range(1, colors.size()):
+		for i in range(1, ranks.size()):
 			if ranks[i] == ranks[i - 1]:
 				consecutive += 1
-			alternating = alternating and colors[i] != colors[i - 1]
 		context.facts.append({
 			"same_rank": ranks.all(func(rank_value): return rank_value == ranks[0]),
-			"same_suit": suits.all(func(suit_value): return suit_value == suits[0]),
-			"alternating": alternating, "crossing": crossing, "consecutive": consecutive,
+			"same_suit": suits.size() <= 1, "alternating": phases.size() <= 1,
+			"crossing": crossing, "consecutive": consecutive, "locked": locked,
 		})
 	return context

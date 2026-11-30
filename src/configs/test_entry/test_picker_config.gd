@@ -15,9 +15,10 @@ const DETAIL_FONT_SIZE = 12
 const COUNT_FONT_SIZE = 18
 const ACTIVE_COLOR = Color("ffe6a0")
 
-const ITEM_COLUMNS = 4
-const ITEM_SIZE = Vector2(235, 60)
-const ITEM_ART_WIDTH = 60.0
+# 道具說明超出格寬時以刪節號收尾，完整說明顯示於提示文字。
+const ITEM_COLUMNS = 6
+const ITEM_SIZE = Vector2(158, 52)
+const ITEM_ART_WIDTH = 40.0
 const COUNT_TEXT = "x%d"
 # 選取道具時圖片放大抖動。
 const ITEM_POP_SCALE = 1.35

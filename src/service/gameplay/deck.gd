@@ -15,9 +15,9 @@ func build() -> void:
 		for rank_value in range(1, Config.RANKS.size() + 1):
 			cards.append(Card.new(rank_value, suit, cards.size()))
 
-# 每關開始時整副牌洗成抽牌堆。
-func shuffle_all() -> void:
-	draw_pile = cards.duplicate()
+# 每關開始時整副牌洗成抽牌堆；kept 為留在場上的錨牌。
+func shuffle_all(kept: Array = []) -> void:
+	draw_pile = cards.filter(func(card: Card): return not kept.has(card))
 	discard_pile.clear()
 	_shuffle()
 

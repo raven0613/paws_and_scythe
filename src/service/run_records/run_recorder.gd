@@ -87,7 +87,7 @@ func _commit() -> void:
 	_pending.id = _data.events.size() + 1
 	_pending.elapsed_ms = Time.get_ticks_msec() - _started_ms
 	# 轉換牌的使用記錄目標卡牌，作用後的補抽與開局、棄牌、結算一起保存。
-	if kind in ["start", "advance", "discard", "settle"] or (kind == "use_item" and _pending.detail.has("card")):
+	if kind in ["start", "advance", "discard", "settle"] or (kind == "use_item" and _pending.detail.has("target")):
 		_pending.detail.draws = Snapshot.json_value(_game.last_draw)
 	if kind in ["place", "swap", "dig"]:
 		_undo_stack.append(_pending.id)

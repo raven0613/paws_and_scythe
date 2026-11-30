@@ -4,6 +4,7 @@ const Config = preload("res://src/configs/shop/shop_config.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
+const Rarity = preload("res://src/service/shop/rarity_pick.gd")
 const SAMPLES = 6000
 const TOLERANCE = 0.025
 var failures := 0
@@ -25,9 +26,9 @@ func _test_prices() -> void:
 		_check(Config.RARITY_WEIGHTS.has(rarity) and Config.SELL_PRICES.has(rarity), "Every rarity has a weight and sell price")
 
 func _test_fallback() -> void:
-	_check(Market.fallback("R") == ["R", "SR", "SSR"], "Lowest rarity falls back upward")
-	_check(Market.fallback("SR") == ["SR", "R", "SSR"], "Middle rarity falls back downward first")
-	_check(Market.fallback("SSR") == ["SSR", "SR", "R"], "Highest rarity falls back downward")
+	_check(Rarity.fallback("R") == ["R", "SR", "SSR"], "Lowest rarity falls back upward")
+	_check(Rarity.fallback("SR") == ["SR", "R", "SSR"], "Middle rarity falls back downward first")
+	_check(Rarity.fallback("SSR") == ["SSR", "SR", "R"], "Highest rarity falls back downward")
 
 func _test_exclusions() -> void:
 	var rng := RandomNumberGenerator.new()

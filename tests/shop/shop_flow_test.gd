@@ -77,7 +77,7 @@ func _test_sell() -> void:
 	game.score = Rules.SWAP_COSTS[0]
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	game.settle()
-	var operations: int = game.cats.operations
+	var operations: int = game.cats.totals.operations
 	var before: int = game.money
 	_check(game.sell("compact"), "Cats can be sold during play")
 	_check(game.money == before + Market.sell_price("compact"), "Selling pays the rarity sell price")
@@ -89,7 +89,7 @@ func _test_sell() -> void:
 	game.open_shop()
 	game.shop.offers[0] = "industry"
 	game.buy(0)
-	_check(game.cats.operations == operations, "Rebuying keeps the run-wide operation count for retroactive cats")
+	_check(game.cats.totals.operations == operations, "Rebuying keeps the run-wide operation count for retroactive cats")
 	game.status = Run.Status.LOST
 	_check(not game.sell("industry"), "Finished runs cannot sell")
 

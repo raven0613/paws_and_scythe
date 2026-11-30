@@ -3,42 +3,38 @@ extends RefCounted
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
 
 # 回傳連續格子的合法牌型與分數，分組器依牌型階級選取；bonuses 為各牌型目前的達成分數。
-# 牌型分數取每張牌提供的分數，即點數加永久加分。
+# 牌型分數取每張牌提供的分數，即點數加永久加分。判定時每張牌依 rank_options 可視為多個點數、依 wild_suit 當作任何花色，
+# 每個候選另附 ranks，為成立該牌型時各張牌採用的點數，同花依原點數。
 static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN, bonuses: Dictionary = Config.HAND_BONUSES) -> Array:
-	var counts := {}
-	var same_suit := true
+	var options: Array = cards.map(func(card): return card.rank_options())
 	var card_points := 0
-	var rank_runs := 0
-	var previous_rank := -1
 	for card in cards:
-		if card.rank != previous_rank:
-			rank_runs += 1
-		previous_rank = card.rank
 		card_points += card.score()
-		counts[card.rank] = counts.get(card.rank, 0) + 1
-		same_suit = same_suit and card.suit == cards[0].suit
-	var frequencies: Array = counts.values()
-	frequencies.sort()
-	var kinds: Array = []
-	match frequencies:
-		[2]: kinds.append("pair")
-		[2, 2]:
-			if rank_runs == 2:
-				kinds.append("two_pair")
-		[3]: kinds.append("three")
-		[2, 3]:
-			if rank_runs == 2:
-				kinds.append("full_house")
-	if counts.size() == 1 and cards.size() >= Config.FOUR_SIZE:
-		kinds.append("four")
+	var kinds := {}
+	var common := _shared(options, 0, cards.size())
+	if not common.is_empty():
+		var same: Array = []
+		same.resize(cards.size())
+		same.fill(common[0])
+		if cards.size() == 2:
+			kinds["pair"] = same
+		elif cards.size() == 3:
+			kinds["three"] = same
+		elif cards.size() >= Config.FOUR_SIZE:
+			kinds["four"] = same
+	if cards.size() == 4:
+		_add_runs(kinds, "two_pair", options, [[2, 2]])
+	elif cards.size() == 5:
+		_add_runs(kinds, "full_house", options, [[3, 2], [2, 3]])
 	if cards.size() >= extended_min:
-		var straight := _is_straight(counts, cards.size())
-		if straight:
-			kinds.append("straight")
-		if same_suit:
-			kinds.append("flush")
-		if straight and same_suit:
-			kinds.append("straight_flush")
+		var straight := _straight(options)
+		var suited := _same_suit(cards)
+		if not straight.is_empty():
+			kinds["straight"] = straight
+		if suited:
+			kinds["flush"] = cards.map(func(card): return card.rank)
+		if suited and not straight.is_empty():
+			kinds["straight_flush"] = straight
 	var result: Array = []
 	for kind in kinds:
 		var bonus: float = bonuses[kind]
@@ -46,19 +42,71 @@ static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN, bo
 			bonus *= 1 + (cards.size() - Config.EXTENDED_MIN) * Config.LENGTH_BONUS
 		elif kind == "four":
 			bonus *= 1 + (cards.size() - Config.FOUR_SIZE) * Config.FOUR_LENGTH_BONUS
-		result.append({"kind": kind, "score": bonus + card_points})
+		result.append({"kind": kind, "score": bonus + card_points, "ranks": kinds[kind]})
 	return result
 
-static func _is_straight(counts: Dictionary, length: int) -> bool:
-	if counts.size() != length:
-		return false
+# 兩段同點數的牌連排，兩段的點數相異，例如兩對的 aabb 與葫蘆的 aaabb、aabbb。
+static func _add_runs(kinds: Dictionary, kind: String, options: Array, layouts: Array) -> void:
+	for layout in layouts:
+		var first := _shared(options, 0, layout[0])
+		var second := _shared(options, layout[0], options.size())
+		for a in first:
+			for b in second:
+				if a != b:
+					var ranks: Array = []
+					for index in options.size():
+						ranks.append(a if index < layout[0] else b)
+					kinds[kind] = ranks
+					return
+
+# options 在 [start, end) 範圍內所有牌都能視為的點數，依點數由小到大。
+static func _shared(options: Array, start: int, end: int) -> Array:
+	var shared: Array = options[start].duplicate()
+	for index in range(start + 1, end):
+		shared = shared.filter(func(rank_value): return options[index].has(rank_value))
+	shared.sort()
+	return shared
+
+# 每個點數在同一順子使用一次，依環狀連號從每個起點嘗試，為各張牌配對不重複的點數；回傳各張牌採用的點數，不成立時為空陣列。
+static func _straight(options: Array) -> Array:
 	var rank_count := Config.RANKS.size()
-	for start in counts:
-		var continuous := true
-		for offset in length:
-			if not counts.has((start - 1 + offset) % rank_count + 1):
-				continuous = false
+	if options.size() > rank_count:
+		return []
+	for start in range(1, rank_count + 1):
+		var window := {}
+		for offset in options.size():
+			window[(start - 1 + offset) % rank_count + 1] = true
+		var owner := {}
+		var matched := true
+		for index in options.size():
+			if not _match(index, options, window, owner, {}):
+				matched = false
 				break
-		if continuous:
+		if matched:
+			var ranks: Array = []
+			ranks.resize(options.size())
+			for rank_value in owner:
+				ranks[owner[rank_value]] = rank_value
+			return ranks
+	return []
+
+static func _match(index: int, options: Array, window: Dictionary, owner: Dictionary, visited: Dictionary) -> bool:
+	for rank_value in options[index]:
+		if not window.has(rank_value) or visited.has(rank_value):
+			continue
+		visited[rank_value] = true
+		if not owner.has(rank_value) or _match(owner[rank_value], options, window, owner, visited):
+			owner[rank_value] = index
 			return true
 	return false
+
+static func _same_suit(cards: Array) -> bool:
+	var suit := -1
+	for card in cards:
+		if card.wild_suit():
+			continue
+		if suit < 0:
+			suit = card.suit
+		elif card.suit != suit:
+			return false
+	return true

@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 8
 const INLINE_JSON_WIDTH = 135
 const DIRECTORY = "user://run_records"
 const EXPORT_LABEL = "匯出本場 JSON"
@@ -11,8 +11,13 @@ const RULE_SCRIPTS = {
 	"shop": preload("res://src/configs/shop/shop_config.gd"),
 	"treats": preload("res://src/configs/treats/treat_catalog.gd"),
 	"converts": preload("res://src/configs/convert_cards/convert_catalog.gd"),
+	"materials": preload("res://src/configs/card_marks/material_catalog.gd"),
+	"seals": preload("res://src/configs/card_marks/seal_catalog.gd"),
 	"reward": preload("res://src/configs/level_reward/reward_config.gd"),
 }
+
+# 由多份設定合併成的靜態卡池另外收錄，例如依批次合併的貓牌卡池。
+const MERGED_RULES = {"cats": ["CARDS"]}
 
 static func rules_snapshot() -> Dictionary:
 	var result := {}
@@ -22,5 +27,7 @@ static func rules_snapshot() -> Dictionary:
 		for name in constants:
 			if not constants[name] is Script:
 				settings[name] = constants[name]
+		for name in MERGED_RULES.get(key, []):
+			settings[name] = RULE_SCRIPTS[key].get(name)
 		result[key] = settings
 	return result

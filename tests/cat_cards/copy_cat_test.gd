@@ -53,9 +53,9 @@ func _test_rules() -> void:
 func _test_loadout() -> void:
 	var cats = Loadout.new()
 	cats.select(["industry", "copy"])
-	cats.commit(3)
+	cats.commit({"operations": 3})
 	cats.begin_level()
-	_check(cats.forms == {"copy": "industry"} and cats.level_start == cats.operations, "Each level records the form and the operations so far")
+	_check(cats.forms == {"copy": "industry"} and cats.level_starts.operations == cats.totals.operations, "Each level records the form and the operations so far")
 	cats.finish_level()
 	_check(cats.forms.is_empty(), "Finishing a level reverts Copy Cat")
 	cats.begin_level()

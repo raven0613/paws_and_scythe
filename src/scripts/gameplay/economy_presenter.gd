@@ -120,6 +120,11 @@ func collect(source: Vector2, amount: int) -> void:
 	_incoming += amount
 	_coins.launch(source, _money.money_target(), amount, _land.bind(amount))
 
+# 金幣從牌的中心飛向金錢，amount 為 0 時不播放。
+func collect_from(card: Control, amount: int) -> void:
+	if amount > 0:
+		collect(card.get_global_transform_with_canvas() * (card.size / 2), amount)
+
 func _land(index: int, count: int, amount: int) -> void:
 	_incoming -= amount * (index + 1) / count - amount * index / count
 	_show_money()

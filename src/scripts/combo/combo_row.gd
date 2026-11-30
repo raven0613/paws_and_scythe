@@ -49,8 +49,10 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		HoverInfo.bind_source(self, _hover_content)
 
+# 撲滿條沒有組成的牌，標題只顯示名稱。
 func _hover_content() -> Array:
-	return [Config.DETAILS_TITLE_FORMAT % [tr(hand_name), get_meta("cells", []).size()], description_text]
+	var cells: Array = get_meta("cells", [])
+	return [Config.DETAILS_TITLE_FORMAT % [tr(hand_name), cells.size()] if not cells.is_empty() else tr(hand_name), description_text]
 
 
 func _notification(what: int) -> void:

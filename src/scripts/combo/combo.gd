@@ -168,9 +168,10 @@ func _configure_row(row: Control, entry: Entry, index: int) -> void:
 	row.score = entry.score
 	row.modulate = Color.WHITE
 	row.frame_index = layout.frame_index
-	row.frame_color = frame_color
+	var release := entry.kind == Config.RELEASE_KIND
+	row.frame_color = Config.RELEASE_FRAME_COLOR if release else frame_color
 	row.text_color = text_color
-	row.score_color = score_color
+	row.score_color = Config.RELEASE_SCORE_COLOR if release else score_color
 	row.shadow_color = shadow_color
 	row.set_meta("cells", entry.cells)
 	row.description_text = entry.breakdown

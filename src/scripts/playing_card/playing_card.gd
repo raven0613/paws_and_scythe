@@ -9,11 +9,15 @@ const DragConfig = preload("res://src/configs/hand_area/card_drag_config.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 const CardTilt = preload("res://src/scripts/motion/card_tilt.gd")
+const CardMarks = preload("res://src/scripts/playing_card/card_marks.gd")
+const Materials = preload("res://src/configs/card_marks/material_catalog.gd")
+const Seals = preload("res://src/configs/card_marks/seal_catalog.gd")
 
+# 可點選時接收點擊；其餘時候仍接收滑鼠進出，讓 Hover 顯示牌面、材質與印章。
 @export var selection_enabled: bool = false:
 	set(value):
 		selection_enabled = value
-		mouse_filter = Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
+		mouse_filter = Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_PASS
 		focus_mode = Control.FOCUS_ALL if value else Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if value else Control.CURSOR_ARROW
 		if _marks:
@@ -21,6 +25,10 @@ const CardTilt = preload("res://src/scripts/motion/card_tilt.gd")
 
 var card: Card
 var description_text := ""
+# 本關狀態：撲滿已儲存的分數，以及場上紙箱是否用過本次結算的免費操作。
+var saving := 0.0
+var nugget := 0
+var box_state := ""
 var selected := false
 var mark_colors: Array = []
 var target_selected := false
@@ -34,9 +42,12 @@ var draggable := false
 var _pressing := false
 var _press_origin := Vector2.ZERO
 var _marks: Node2D
+var _card_marks := CardMarks.new()
 var _tilt: RefCounted
 
 func _ready() -> void:
+	_card_marks.setup(size)
+	$visual.add_child(_card_marks)
 	_marks = Node2D.new()
 	_marks.name = "highlights"
 	$visual.add_child(_marks)
@@ -49,13 +60,29 @@ func _ready() -> void:
 		_tilt = CardTilt.new($visual, size)
 		HoverInfo.bind_source(self, _hover_content)
 
-# 有永久加分時列在操作說明前。
+# 依序列出材質、印章、永久加分、本關狀態與操作說明。
 func _hover_content() -> Array:
 	if card == null:
 		return ["", ""]
 	var lines: Array[String] = []
+	if not card.material.is_empty():
+		lines.append(Config.MARK_TEXT % [Materials.MATERIALS[card.material].name, Materials.summary(card.material)])
+	if not card.seal.is_empty():
+		lines.append(Config.MARK_TEXT % [Seals.SEALS[card.seal].name, Seals.summary(card.seal)])
+	if card.seal_rule("burns", false):
+		lines.append(Config.CHARGES_TEXT % card.charges)
+	if card.spent():
+		lines.append(Config.SPENT_TEXT)
+	elif card.seal_rule("absorbs", false):
+		lines.append(Config.ABSORB_FLOOR_TEXT % Rules.DECK_FLOOR)
 	if card.bonus != 0:
 		lines.append(Config.BONUS_TEXT % card.bonus)
+	if saving > 0.0:
+		lines.append(Config.SAVING_TEXT % roundi(saving))
+	if nugget > 0:
+		lines.append(Config.NUGGET_TEXT % nugget)
+	if not box_state.is_empty():
+		lines.append(box_state)
 	if not description_text.is_empty():
 		lines.append(description_text)
 	return [card.caption(), "\n".join(lines)]
@@ -68,6 +95,18 @@ func set_card(value: Card) -> void:
 		corner.get_node("rank").text = Rules.RANKS[card.rank - 1]
 		corner.get_node("small").animation = Rules.SUITS[card.suit]
 	description_text = ""
+	refresh_marks()
+
+# 材質、印章與印章次數改變後重畫標示；box_spent 為場上紙箱已用過本次結算的免費操作。
+func refresh_marks(box_spent := false) -> void:
+	_card_marks.show_marks(card, box_spent)
+
+# saving 為撲滿已儲存的分數，nugget 為金礦已累積的金錢；box 為場上紙箱的免費操作狀態，-1 不在場上或不是紙箱、0 已使用、1 可用。
+func set_status(saving_value: float, nugget_value: int, box: int) -> void:
+	saving = saving_value
+	nugget = nugget_value
+	box_state = "" if box < 0 else (Config.BOX_READY_TEXT if box == 1 else Config.BOX_SPENT_TEXT)
+	refresh_marks(box == 0)
 
 func set_marks(colors: Array, target: bool = false) -> void:
 	mark_colors = colors

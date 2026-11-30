@@ -118,7 +118,7 @@ func _test_limits() -> void:
 	for cost in Config.SWAP_COSTS:
 		game.score += cost
 	for cost in Config.SWAP_COSTS:
-		_check(game.next_swap_cost() == cost, "Escalating swap cost")
+		_check(game.swap_cost(game.board[Vector2i.ZERO], game.board[Vector2i.RIGHT]) == cost, "Escalating swap cost")
 		_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT), "Swap within quota")
 	_check(not game.swap(Vector2i.ZERO, Vector2i.RIGHT), "Swap quota enforced")
 	for cell in game.board.keys():

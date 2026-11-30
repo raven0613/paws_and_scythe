@@ -15,10 +15,10 @@ func _ready() -> void:
 
 func configure(value: Dictionary, _bonuses: Dictionary) -> void:
 	item = value
-	_name.text = Catalog.CARDS[item.id].name
+	_name.text = Catalog.DEFINITIONS[item.id].name
 
 func hover_content() -> Array:
-	return [Catalog.CARDS[item.id].name, Catalog.summary(item.id)]
+	return [Catalog.DEFINITIONS[item.id].name, Catalog.summary(item.id)]
 
 func art_rect() -> Rect2:
 	return Rect2(global_position + _base.position, _base.texture.get_size())

@@ -8,6 +8,10 @@
 
 選取 combo 根節點，可在 Inspector 設定 `Frame Color`、`Text Color`、`Score Color` 與 `Shadow Color`。之後背景換色時，主題流程可同時設定這些屬性，框色會更新，文字與陰影維持各自指定的顏色。
 
+## 撲滿條
+
+撲滿或金撲滿從場上去除時，清單最後出現一條撲滿條，名稱為印章名稱，分數為釋放的儲存分數，框色與分數色為 `combo_config.gd` 的 `RELEASE_FRAME_COLOR` 與 `RELEASE_SCORE_COLOR`。撲滿條沒有組成的牌，Hover 標題只顯示名稱，說明為 `RELEASE_TEXT`；它不算 Combo 數，在下一次結算的最後入帳，入帳後消失。撤銷挖牌讓撲滿回到場上時，撲滿條隨之退場。
+
 ## 每列外觀
 
 每條 combo 建立時取得自己的框形與水平偏移。分組延續、結算完成、插入、遞補及分數更新都保留該列的外觀；文字寬度依內容延展。新列的框形避開目前兩側相鄰列，水平偏移在設定範圍內選取並避開兩側偏移。刪除或合併後，保留列沿用原外觀，因此相鄰列可具有相同框形。多條新增時，先保留所有既有外觀，再由上至下配置新列。
@@ -30,7 +34,7 @@
 
 ## 資料與設定
 
-每個 `combo_entry.gd` Resource 包含 `hand_name` 與 `score`，`score` 保留浮點精度，主要畫面四捨五入顯示整數；執行時另附 `cells`、`direction`、`kind` 與 `breakdown` 明細。將同型別的 Resource 陣列指定給 `combo.entries` 可即時同步整份清單，供開局、換關與結算使用；盤面操作由排程呼叫 `combo.transition_to(entries)` 完成退場與遞補，再逐組呼叫 `combo.reveal(index)`。呼叫 `combo.add_result(hand_name, score)` 可新增一列，`combo.clear_results()` 可清空清單。修改既有 Resource 的名稱或分數會即時更新顯示，保持目前框形及偏移。
+每個 `combo_entry.gd` Resource 包含 `hand_name` 與 `score`，`score` 保留浮點精度，主要畫面四捨五入顯示整數；執行時另附 `cells`、`direction`、`kind` 與 `breakdown` 明細，撲滿條的 `kind` 為 `RELEASE_KIND`。清單項目由 `src/scripts/gameplay/combo_entries.gd` 依預覽建立。將同型別的 Resource 陣列指定給 `combo.entries` 可即時同步整份清單，供開局、換關與結算使用；盤面操作由排程呼叫 `combo.transition_to(entries)` 完成退場與遞補，再逐組呼叫 `combo.reveal(index)`。呼叫 `combo.add_result(hand_name, score)` 可新增一列，`combo.clear_results()` 可清空清單。修改既有 Resource 的名稱或分數會即時更新顯示，保持目前框形及偏移。
 
 顏色、字級、9-slice 邊界、文字留白、列距與偏移範圍集中於 `src/configs/combo/combo_config.gd`。出場、退場、擾動、插入推移、遞補、平時波動與 Hover 參數集中於 `src/configs/combo/combo_animation_config.gd`，主要演出由 `src/scripts/combo/combo_animator.gd` 執行，平時波動及 Hover 由 `src/scripts/combo/combo_idle_animator.gd` 執行。清單位置由 gameplay 中的 combo 場景實例設定。`tests/combo/combo_sequence_test.gd` 驗證既有外觀延續、新列避開兩側造型、偏移範圍、刪除與移位保留外觀，以及固定種子的重現性。
 

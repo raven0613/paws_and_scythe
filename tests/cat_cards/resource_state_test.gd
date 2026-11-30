@@ -40,20 +40,20 @@ func _test_run_history() -> void:
 		_check(game.cat_state().operations == confirmed + 1, "Undo dig removes its pending bonus")
 		game.dig(Vector2i.RIGHT)
 		var snapshot: Dictionary = game.preview()
-		_check(game.preview() == snapshot and game.cats.operations == confirmed, "Repeated previews leave confirmed growth unchanged")
+		_check(game.preview() == snapshot and game.cats.totals.operations == confirmed, "Repeated previews leave confirmed growth unchanged")
 		if level > 0:
 			var effects: Array = snapshot.events.filter(func(e): return e.source == "industry")
 			_check(effects.size() == 1 and effects[0].amount == (confirmed + 2) * Catalog.CARDS.industry.value, "Growth includes past levels and pending actions exactly once")
 		confirmed += 2
 		var result: Dictionary = game.settle(snapshot)
-		_check(result == snapshot and game.cats.operations == confirmed, "Settlement commits operations once")
-		_check(game.settle().is_empty() and game.cats.operations == confirmed, "Completed settlement cannot commit a second time")
+		_check(result == snapshot and game.cats.totals.operations == confirmed, "Settlement commits operations once")
+		_check(game.settle().is_empty() and game.cats.totals.operations == confirmed, "Completed settlement cannot commit a second time")
 		if level < Rules.LEVEL_TARGETS.size() - 1:
 			_check(game.advance(), "Advance through the full run")
-			_check(game.cats.operations == confirmed and game.cats.settlements == 0, "Permanent operations survive per-level reset")
+			_check(game.cats.totals.operations == confirmed and game.cats.settlements == 0, "Permanent operations survive per-level reset")
 	_check(game.status == Run.Status.WON, "Full 21-level history ends in victory")
 	game.start(Rules.TEST_SEED, ["industry"])
-	_check(game.cats.operations == 0 and not game.preview().events.any(func(e): return e.source == "industry"), "New run resets permanent growth")
+	_check(game.cats.totals.operations == 0 and not game.preview().events.any(func(e): return e.source == "industry"), "New run resets permanent growth")
 
 func _test_discards() -> void:
 	var game = Run.new()

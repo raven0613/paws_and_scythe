@@ -23,6 +23,10 @@ var _home: Dictionary = {}
 var _view_area: RefCounted
 var _hover: Node
 var _drop_target: Variant = null
+# 待放格的範圍：0 為上下左右相鄰的空格，選取或拖曳空降牌時改為場上的牌外圍幾圈。
+var _rings := 0
+# 起始格是否開放：空盤面，或新一關場上只有錨牌、還沒放下本關的牌時。
+var _start := false
 
 func _ready() -> void:
 	_camera = Camera.new()
@@ -43,7 +47,17 @@ func card_at(cell: Vector2i) -> Control:
 	return _cards[cell]
 
 func can_place(cell: Vector2i) -> bool:
-	return Rules.can_place(get_occupied_cells(), cell)
+	return Rules.can_place(get_occupied_cells(), cell, _rings, _start)
+
+func set_rings(rings: int) -> void:
+	if rings != _rings:
+		_rings = rings
+		_refresh_placements()
+
+func set_start(open: bool) -> void:
+	if open != _start:
+		_start = open
+		_refresh_placements()
 
 func card_destination(cell: Vector2i) -> Transform2D:
 	return $content/cards.get_global_transform_with_canvas() * Transform2D(0.0, Layout.cell_position(cell))
@@ -73,7 +87,7 @@ func set_input_enabled(enabled: bool, show_initial: bool = true) -> void:
 	_input_enabled = enabled
 	_show_initial = show_initial
 	for placement in _placements.values():
-		placement.set_input_enabled(enabled, enabled or (_cards.is_empty() and _show_initial))
+		placement.set_input_enabled(enabled, enabled or (_is_initial(placement.cell) and _show_initial))
 
 func set_auto_follow(enabled: bool) -> void:
 	_camera.set_auto_follow(enabled)
@@ -172,7 +186,7 @@ func tap_at(point: Vector2) -> void:
 		background_tapped.emit()
 
 func _refresh_placements() -> void:
-	var cells := Rules.get_placements(get_occupied_cells())
+	var cells := Rules.get_placements(get_occupied_cells(), _rings, _start)
 	for cell in _placements.keys():
 		if not cells.has(cell):
 			_placements[cell].retire()
@@ -186,9 +200,13 @@ func _refresh_placements() -> void:
 			placement.placement_requested.connect(_on_placement_requested)
 			_placements[cell] = placement
 		var placement: Control = _placements[cell]
-		placement.state = placement.State.INITIAL if _cards.is_empty() else placement.State.AVAILABLE
-		placement.set_input_enabled(_input_enabled, _input_enabled or (_cards.is_empty() and _show_initial))
+		placement.state = placement.State.INITIAL if _is_initial(cell) else placement.State.AVAILABLE
+		placement.set_input_enabled(_input_enabled, _input_enabled or (_is_initial(cell) and _show_initial))
 	reset_view()
+
+# 起始格以「放置第一張牌」的樣式常駐顯示。
+func _is_initial(cell: Vector2i) -> bool:
+	return cell == Config.INITIAL_CELL and (_cards.is_empty() or _start)
 
 func _on_placement_requested(cell: Vector2i) -> void:
 	if _input_enabled and can_place(cell):

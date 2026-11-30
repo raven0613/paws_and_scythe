@@ -4,7 +4,7 @@ extends RefCounted
 # 頂部資訊列在過關獎勵開啟時即提升。
 const LAYER = 90
 const FRONT_LAYER = 105
-const SECTION_TITLES = ["貓牌", "轉換牌／任務單／貓點心", "卡包"]
+const SECTION_TITLES = ["貓牌", "轉換牌／任務單／貓點心", "卡包", "抽卡機"]
 const BUY_TEXT = "$%d 購買"
 const PRICE_TEXT = "$%d"
 const KEEP_TEXT = "購買"
@@ -13,6 +13,10 @@ const FULL_TEXT = "已達上限"
 const SOLD_TEXT = "已售出"
 const REROLL_TEXT = "重骰 $%d"
 const NEXT_TEXT = "下一關"
+# 抽卡機的按鈕文字依抽卡種類；抽到的轉換牌先在 GACHA_CARD_POSITION 彈出並停留 GACHA_REVEAL 秒，再飛向轉換牌區。
+const GACHA_TEXTS = {"material": "抽材質 $%d", "seal": "抽印章 $%d"}
+const GACHA_CARD_POSITION = Vector2(63, 40)
+const GACHA_REVEAL = 0.5
 const OWNED_TEXT = "貓牌 %d / %d"
 const RARITY_COLORS = {"R": Color("9fc3e8"), "SR": Color("d59cf0"), "SSR": Color("ffd05a")}
 const SECTION_TITLE_SIZE = 14

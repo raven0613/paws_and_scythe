@@ -1,48 +1,32 @@
-extends RefCounted
+extends "res://src/service/gameplay/level_state.gd"
 
-signal transaction_started(kind: String, detail: Dictionary)
-signal transaction_completed
-
-const Config = preload("res://src/configs/gameplay/game_rules.gd")
-const Deck = preload("res://src/service/gameplay/deck.gd")
-const Card = preload("res://src/service/gameplay/card.gd")
+# 整局流程：開局、每關開始、結算、過關與下一關，以及貓牌、商店、抽卡機與道具。一關之內的盤面與操作見 level_state.gd。
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
-const BoardRules = preload("res://src/service/board/board_rules.gd")
 const CatLoadout = preload("res://src/service/cat_cards/cat_loadout.gd")
 const CatRules = preload("res://src/service/cat_cards/rule_modifiers.gd")
 const CatResolver = preload("res://src/service/cat_cards/cat_resolver.gd")
 const LevelReward = preload("res://src/service/level_reward/level_reward.gd")
 const Shop = preload("res://src/service/shop/shop_state.gd")
+const ShopRules = preload("res://src/configs/shop/shop_config.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
 const ItemMarket = preload("res://src/service/shop/item_market.gd")
+const Marks = preload("res://src/service/shop/mark_pick.gd")
+const PiggyBank = preload("res://src/service/card_marks/piggy_bank.gd")
 const TreatRules = preload("res://src/service/treats/treat_rules.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
-enum Status { PLAYING, LEVEL_CLEARED, WON, LOST }
+const Materials = preload("res://src/configs/card_marks/material_catalog.gd")
 
 var cats = CatLoadout.new()
-var deck = Deck.new()
 var shop = Shop.new()
-var money := Config.STARTING_MONEY
 # 轉換牌區持有的道具依取得順序排列，各牌型目前的達成分數由貓點心提高；兩者跨關保留，重新開始時重置。
 var items: Array = []
 var hand_bonuses: Dictionary = Config.HAND_BONUSES
 # 最近一次過關的獎勵明細，過關時立即入帳，進入下一關時清空。
 var reward: Dictionary = {}
-var last_draw: Array[Dictionary] = []
-var hand: Array = []
-var board: Dictionary = {}
-var played: Array = []
-var history: Array[Dictionary] = []
 var level := 1
-var score := 0.0
-var turns_left := Config.SETTLEMENTS
-var discards_left := Config.DISCARDS
-var swaps_used := 0
-var digs_used := 0
-var hand_limit := Config.HAND_LIMIT
-var status := Status.PLAYING
-var loss_reason := ""
+# 本關開始時整副牌的張數，供 Copy Cat 從零計算本關的永久刪除。
+var level_deck := Config.DECK_SIZE
 
 func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "human", selected_items: Array = []) -> void:
 	transaction_started.emit("start", {"mode": mode})
@@ -58,187 +42,99 @@ func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "huma
 	money = Config.STARTING_MONEY
 	items = selected_items.map(func(item: Dictionary): return item.duplicate())
 	hand_bonuses = Config.HAND_BONUSES
+	board.clear()
 	deck.build()
 	_begin_level()
 	transaction_completed.emit()
 
 func _begin_level() -> void:
 	cats.begin_level()
-	board.clear()
-	deck.shuffle_all()
+	_reset_level()
+	level_deck = deck.cards.size()
+	deck.shuffle_all(board.values())
 	last_draw.clear()
 	hand = _draw(hand_limit)
-	score = 0
-	turns_left = Config.SETTLEMENTS
-	discards_left = Config.DISCARDS
-	status = Status.PLAYING
-	loss_reason = ""
 	reward = {}
-	_clear_turn()
 
 func target() -> int:
 	return Config.LEVEL_TARGETS[level - 1]
 
-func can_settle() -> bool:
-	return status == Status.PLAYING and not played.is_empty()
-
-func can_place(card: Card, cell: Vector2i) -> bool:
-	var cells: Array[Vector2i] = []
-	cells.assign(board.keys())
-	return can_play() and hand.has(card) and BoardRules.can_place(cells, cell)
-
-# 本次仍有出牌額度且場上未達容量上限時可以出牌。
-func can_play() -> bool:
-	return status == Status.PLAYING and played.size() < Config.MAX_PLAYS and not is_board_full()
-
-func is_board_full() -> bool:
-	return board.size() >= board_limit()
-
-func place(card: Card, cell: Vector2i) -> bool:
-	if not can_place(card, cell):
-		return false
-	transaction_started.emit("place", {"card": card, "cell": cell})
-	history.append({"kind": "place", "cell": cell, "card": card, "index": hand.find(card)})
-	hand.erase(card)
-	board[cell] = card
-	played.append(card)
-	transaction_completed.emit()
-	return true
-
-func swaps_left() -> int:
-	return Config.SWAP_COSTS.size() - swaps_used
-
-func digs_left() -> int:
-	return Config.DIGS - digs_used
-
-func next_swap_cost() -> int:
-	return Config.SWAP_COSTS[swaps_used] if swaps_left() > 0 else 0
-
-func can_swap() -> bool:
-	return status == Status.PLAYING and swaps_left() > 0 and board.size() >= 2 and score >= next_swap_cost()
-
-func can_dig() -> bool:
-	return status == Status.PLAYING and digs_left() > 0 and not board.is_empty() and score >= Config.DIG_COST
-
-# 選牌模式共用的判定：挖牌與交換作用於場上的牌。
-func can_dig_card(card: Card) -> bool:
-	return can_dig() and board.values().has(card)
-
-func can_swap_card(card: Card) -> bool:
-	return can_swap() and board.values().has(card)
-
-func swap(a: Vector2i, b: Vector2i) -> bool:
-	if not can_swap() or a == b or not board.has(a) or not board.has(b):
-		return false
-	transaction_started.emit("swap", {"a": a, "b": b, "cost": next_swap_cost()})
-	var cost := next_swap_cost()
-	history.append({"kind": "swap", "a": a, "b": b, "cost": cost})
-	_swap(a, b)
-	score -= cost
-	swaps_used += 1
-	transaction_completed.emit()
-	return true
-
-func _swap(a: Vector2i, b: Vector2i) -> void:
-	var card: Card = board[a]
-	board[a] = board[b]
-	board[b] = card
-
-func dig(cell: Vector2i) -> bool:
-	if not can_dig() or not board.has(cell):
-		return false
-	transaction_started.emit("dig", {"cell": cell, "card": board[cell], "cost": Config.DIG_COST})
-	history.append({"kind": "dig", "cell": cell, "card": board[cell], "cost": Config.DIG_COST})
-	_remove(cell)
-	score -= Config.DIG_COST
-	digs_used += 1
-	transaction_completed.emit()
-	return true
-
-func can_discard(cards: Array) -> bool:
-	if status != Status.PLAYING or discards_left == 0 or cards.is_empty() or cards.size() > Config.MAX_DISCARD:
-		return false
-	var seen := {}
-	for card in cards:
-		if not hand.has(card) or seen.has(card):
-			return false
-		seen[card] = true
-	return true
-
-func discard(cards: Array) -> bool:
-	if not can_discard(cards):
-		return false
-	transaction_started.emit("discard", {"cards": cards})
-	deck.discard_pile.append_array(cards)
-	last_draw.clear()
-	var replacements: Array = _draw(cards.size())
-	# 替換原槽位，保留已出牌撤銷時的插入位置與其他手牌順序。
-	for i in range(hand.size() - 1, -1, -1):
-		if cards.has(hand[i]):
-			if replacements.is_empty():
-				hand.remove_at(i)
-			else:
-				hand[i] = replacements.pop_back()
-	discards_left -= 1
-	transaction_completed.emit()
-	return true
-
-func undo() -> bool:
-	if status != Status.PLAYING or history.is_empty():
-		return false
-	transaction_started.emit("undo", {"action": history.back()})
-	var action: Dictionary = history.pop_back()
-	match action.kind:
-		"place":
-			board.erase(action.cell)
-			hand.insert(mini(action.index, hand.size()), action.card)
-			played.erase(action.card)
-		"swap":
-			_swap(action.a, action.b)
-			score += action.cost
-			swaps_used -= 1
-		"dig":
-			board[action.cell] = action.card
-			score += action.cost
-			digs_used -= 1
-	transaction_completed.emit()
-	return true
-
-func reserved_cards() -> Array:
-	var result: Array = []
-	for action in history:
-		if action.kind == "dig":
-			result.append(action.card)
-	return result
-
 func board_limit() -> int:
 	return CatRules.board_limit(cats.ids, cats.forms)
 
+# 待確認的操作、累積計量與永久刪除也計入；整副牌只會因永久刪除而減少，因此本局的永久刪除數等於整副牌比標準牌庫少的張數。
+# 整局累積的計量另以 level_ 開頭列出本關的部分。
 func cat_state() -> Dictionary:
-	var pending := swaps_used + digs_used
-	return {
+	var remaining: int = deck.cards.size() - pending_deletions()
+	var state := {
 		"hand_count": hand.size(), "settlements": cats.settlements,
-		"swaps": swaps_used, "digs": digs_used,
+		"swaps": operation_count("swap"), "digs": operation_count("dig"),
 		"discards_used": Config.DISCARDS - discards_left, "discards_left": discards_left,
-		"operations": cats.operations + pending,
-		"level_operations": cats.operations - cats.level_start + pending,
+		"deletions": Config.DECK_SIZE - remaining, "level_deletions": level_deck - remaining,
+		"missing_cards": Config.DECK_SIZE - remaining,
 		"forms": cats.forms.duplicate(),
 	}
+	var gains := _pending_gains()
+	for key in gains:
+		state[key] = cats.totals[key] + gains[key]
+		state["level_" + key] = cats.totals[key] - cats.level_starts[key] + gains[key]
+	return state
+
+# intact_settlements 依目前盤面與上次結算的牌型判定本次結算是否成立，high_triggers 為本次觸發高牌保底分的牌數。
+func _pending_gains() -> Dictionary:
+	var raw := _evaluate(board)
+	return {"operations": operation_count("swap") + operation_count("dig"),
+		"steady_digs": turn_gains.steady_digs, "razed_score": turn_gains.razed_score,
+		"intact_settlements": 1 if memory.intact(raw.groups, board) else 0, "high_triggers": raw.high_cards.size()}
+
+# 淘汰貓：每關第一次挖牌時，確認後永久刪除挖掉的牌；牌庫達下限時照常進入棄牌堆。
+func dig_deletes() -> bool:
+	return CatRules.has_rule(cats.ids, cats.forms, "first_dig_deletes") and deletion_room() > 0 \
+		and level_digs == 0 and not history.any(func(action: Dictionary): return action.kind == "dig")
+
+# 歷練貓的加分逐張相加。
+func moved_bonus() -> int:
+	return CatRules.rule_sum(cats.ids, cats.forms, "moved_bonus")
+
+# 挖牌前後比較有效牌型：組數沒有減少時 steady 為真；結算過的牌型因這次挖牌失效時，依失效前的原始分數記入 razed，
+# 參與過已獎勵牌型的牌不再獎勵。
+func _dig_outcome(cell: Vector2i) -> Dictionary:
+	var rest := board.duplicate()
+	rest.erase(cell)
+	var before: Array = _evaluate(board).groups
+	var after: Array = _evaluate(rest).groups
+	var kept := {}
+	for group in after:
+		kept[Memory.lineage(group, rest)] = true
+	var razed: Array = []
+	for group in before:
+		var cards: Array = group.cells.map(func(spot: Vector2i): return board[spot])
+		if group.streak > 0 and not kept.has(Memory.lineage(group, board)) and not cards.any(func(card: Card): return razed_cards.has(card)):
+			razed.append({"amount": group.score, "cards": cards})
+	return {"steady": after.size() >= before.size(), "razed": razed}
+
+# 依目前的貓牌規則與牌型記憶辨識 layout 上的牌型；流浪貓讓場上所有的牌都可以觸發高牌保底分。
+func _evaluate(layout: Dictionary) -> Dictionary:
+	return Scoring.evaluate(layout, CatRules.high_sources(cats.ids, cats.forms, layout, played), CatRules.extended_min(cats.ids, cats.forms), hand_bonuses, memory, CatRules.aging(cats.ids, cats.forms))
 
 func preview() -> Dictionary:
-	var raw := Scoring.evaluate(board, played, CatRules.extended_min(cats.ids, cats.forms), hand_bonuses)
-	return CatResolver.resolve(raw, board, cats.ids, cat_state())
+	return PiggyBank.credit(CatResolver.resolve(_evaluate(board), board, cats.ids, cat_state()), releases)
 
+# 結算入帳後，場上的撲滿依扣除撲滿釋放後的本次得分儲存，確認本次的操作，記下這次的牌型，再套用結算後的材質與印章效果。
 func settle(snapshot: Dictionary = {}) -> Dictionary:
 	if not can_settle():
 		return {}
 	last_draw.clear()
 	var result := preview() if snapshot.is_empty() else snapshot
 	transaction_started.emit("settle", {"result": result})
-	cats.commit(swaps_used + digs_used)
+	cats.commit(_pending_gains())
 	score += result.total
 	turns_left -= 1
+	_save(result.total - PiggyBank.released(result))
+	releases.clear()
 	_confirm_history()
+	memory.record(result, board)
+	_apply_aftermath(result)
 	_clear_turn()
 	if score >= target():
 		_clear_level()
@@ -248,32 +144,11 @@ func settle(snapshot: Dictionary = {}) -> Dictionary:
 		hand.append_array(_draw(hand_limit - hand.size()))
 		if hand.is_empty():
 			_lose("牌庫耗盡，已無可出的手牌")
-		# 每次結算至少要出一張牌；場上已滿時需先挖牌騰出空位，付不起挖牌即無法再結算。
-		elif is_board_full() and not can_dig():
+		# 每次結算至少要出一張牌；手牌都放不下又無法挖牌時無法再結算。
+		elif not hand.any(has_room) and not can_dig():
 			_lose("場上已滿且無法挖牌")
 	transaction_completed.emit()
 	return result
-
-# 確認目前可撤銷的操作：待確認的挖牌進入可洗回的棄牌堆並清空撤銷紀錄，本次的出牌與操作額度維持原狀。
-func _confirm_history() -> void:
-	deck.discard_pile.append_array(reserved_cards())
-	history.clear()
-
-# 去除：牌在關卡中離開場上，挖牌與回收桶都經過這裡；關卡結束清空盤面不算去除。
-func _remove(cell: Vector2i) -> Card:
-	var card: Card = board[cell]
-	board.erase(cell)
-	return card
-
-func _clear_turn() -> void:
-	played.clear()
-	history.clear()
-	swaps_used = 0
-	digs_used = 0
-
-func _lose(reason: String) -> void:
-	status = Status.LOST
-	loss_reason = reason
 
 # 最終關達標結束整場；其餘關卡以過關當下的持有金錢與剩餘結算次數計算獎勵並立即入帳。
 # 過關後 Copy Cat 變回原樣，下一關開始時依當時順序重新變身。
@@ -313,6 +188,53 @@ func buy(slot: int) -> bool:
 	transaction_completed.emit()
 	return true
 
+func can_reroll() -> bool:
+	return status == Status.LEVEL_CLEARED and money >= shop.reroll_cost()
+
+func reroll() -> bool:
+	if not can_reroll():
+		return false
+	transaction_started.emit("reroll", {"cost": shop.reroll_cost()})
+	money -= shop.reroll_cost()
+	shop.reroll(cats.ids)
+	transaction_completed.emit()
+	return true
+
+# 抽卡機以固定價格抽出一張材質或印章的轉換牌，放進轉換牌區。
+func can_draw_mark() -> bool:
+	return status == Status.LEVEL_CLEARED and not items_full() and money >= ShopRules.GACHA_PRICE
+
+func draw_mark(family: String) -> bool:
+	if not can_draw_mark():
+		return false
+	var item := {"kind": "convert", "id": Marks.pick(shop.rng, family, [])}
+	transaction_started.emit("gacha", {"family": family, "item": item, "cost": ShopRules.GACHA_PRICE})
+	money -= ShopRules.GACHA_PRICE
+	items.append(item)
+	transaction_completed.emit()
+	return true
+
+# 操作階段與商店期間都可賣出貓牌；效果隨持有清單即時移除。
+func can_sell(id: String) -> bool:
+	return status in [Status.PLAYING, Status.LEVEL_CLEARED] and cats.ids.has(id)
+
+func sell(id: String) -> bool:
+	if not can_sell(id):
+		return false
+	transaction_started.emit("sell", {"cat": id, "income": Market.sell_price(id)})
+	cats.remove(id)
+	money += Market.sell_price(id)
+	transaction_completed.emit()
+	return true
+
+func reorder_cats(ids: Array) -> bool:
+	if ids == cats.ids or not cats.can_reorder(ids):
+		return false
+	transaction_started.emit("reorder", {"cats": ids})
+	cats.reorder(ids)
+	transaction_completed.emit()
+	return true
+
 func items_full() -> bool:
 	return items.size() >= Config.ITEM_LIMIT
 
@@ -341,6 +263,16 @@ func buy_item(slot: int, use_now: bool) -> bool:
 func can_handle_item(index: int) -> bool:
 	return status in [Status.PLAYING, Status.LEVEL_CLEARED] and index >= 0 and index < items.size()
 
+func sell_item(index: int) -> bool:
+	if not can_handle_item(index):
+		return false
+	var income := ItemMarket.sell_price(items[index])
+	transaction_started.emit("sell_item", {"index": index, "item": items[index], "income": income})
+	items.remove_at(index)
+	money += income
+	transaction_completed.emit()
+	return true
+
 # 沒有作用對象的道具在操作階段與商店期間按下使用即生效，並保留至本輪結束。
 func can_use_item(index: int) -> bool:
 	return can_handle_item(index) and Items.target(items[index]).is_empty()
@@ -356,7 +288,7 @@ func use_item(index: int) -> bool:
 func _eat(item: Dictionary) -> void:
 	hand_bonuses = TreatRules.upgrade(hand_bonuses, item.id)
 
-# 有作用對象的轉換牌只在操作階段指定一張牌使用；會永久刪除牌的轉換牌在牌庫達下限時停用。
+# 有作用對象的轉換牌只在操作階段使用；會永久刪除牌的轉換牌在牌庫達下限時停用。
 func can_target_item(index: int) -> bool:
 	return status == Status.PLAYING and can_handle_item(index) and not Items.target(items[index]).is_empty() \
 		and not blocked_by_floor(items[index])
@@ -364,23 +296,71 @@ func can_target_item(index: int) -> bool:
 func blocked_by_floor(item: Dictionary) -> bool:
 	return Items.definition(item).get("deletes", false) and not deck.can_delete()
 
-func can_apply_item(index: int, card: Card) -> bool:
+# target 為作用的牌，cell 類的轉換牌為場上的空格。
+func can_apply_item(index: int, target: Variant) -> bool:
 	if not can_target_item(index):
 		return false
-	return hand.has(card) if Items.target(items[index]) == "hand" else board.values().has(card)
+	var definition := Items.definition(items[index])
+	match definition.target:
+		"hand":
+			return target is Card and hand.has(target)
+		"board":
+			return target is Card and board.values().has(target)
+		"card":
+			return target is Card and (hand.has(target) or board.values().has(target)) and _can_mark(definition, target)
+		"cell":
+			return target is Vector2i and not board.has(target) and not blast_cells(target).is_empty()
+	return false
 
-# 轉換牌用掉後無法撤銷。
-func apply_item(index: int, card: Card) -> bool:
-	if not can_apply_item(index, card):
+# 已有相同材質或印章的牌不能再蓋；場上的紙箱換成計入容量的材質時，場上需要有空位。
+func _can_mark(definition: Dictionary, card: Card) -> bool:
+	if definition.has("seal"):
+		return card.seal != definition.seal
+	if card.material == definition.material:
+		return false
+	var counted: bool = not Materials.MATERIALS[definition.material].get("uncounted", false)
+	return not (board.values().has(card) and card.uncounted() and counted and is_board_full())
+
+# 炸藥包放在空格時去除的牌：上下左右相鄰、沒有上鎖的牌。
+func blast_cells(cell: Vector2i) -> Array:
+	var cells: Array = []
+	for direction in NEIGHBORS:
+		var neighbor: Vector2i = cell + direction
+		if board.has(neighbor) and not board[neighbor].locked():
+			cells.append(neighbor)
+	return cells
+
+# 轉換牌用掉後無法撤銷；作用到場上時先確認前面的放牌、交換與挖牌。
+func apply_item(index: int, target: Variant) -> bool:
+	if not can_apply_item(index, target):
 		return false
 	var item: Dictionary = items[index]
-	var income := Converts.recycle_income(card.points()) if item.id == "recycle" else 0
-	transaction_started.emit("use_item", {"index": index, "item": item, "card": card, "income": income})
+	var definition := Items.definition(item)
+	var detail := {"index": index, "item": item, "target": target}
+	if item.id == "recycle":
+		detail.income = Converts.recycle_income(target.points())
+	if definition.target == "cell":
+		detail.removed = blast_cells(target).map(func(cell: Vector2i): return board[cell])
+	transaction_started.emit("use_item", detail)
 	items.remove_at(index)
 	last_draw.clear()
-	match item.id:
-		"scratch": _scratch(card)
-		"recycle": _recycle(card, income)
+	if definition.target == "board" or definition.target == "cell" or board.values().has(target):
+		_confirm_history()
+	if definition.has("material"):
+		nuggets.erase(target)
+		target.material = definition.material
+	elif definition.has("seal"):
+		savings.erase(target)
+		target.set_seal(definition.seal)
+	else:
+		match item.id:
+			"scratch": _scratch(target)
+			"recycle":
+				deck.delete(_remove(board.find_key(target)))
+				money += detail.income
+			"dynamite":
+				for cell in blast_cells(target):
+					_discard_removed(_remove(cell))
 	transaction_completed.emit()
 	return true
 
@@ -393,62 +373,3 @@ func _scratch(card: Card) -> void:
 		hand.remove_at(index)
 	else:
 		hand[index] = drawn[0]
-
-# 回收桶作用於場上的牌：先確認前面的操作，再去除並永久刪除該牌，依點數入帳。
-func _recycle(card: Card, income: int) -> void:
-	_confirm_history()
-	deck.delete(_remove(board.find_key(card)))
-	money += income
-
-func sell_item(index: int) -> bool:
-	if not can_handle_item(index):
-		return false
-	var income := ItemMarket.sell_price(items[index])
-	transaction_started.emit("sell_item", {"index": index, "item": items[index], "income": income})
-	items.remove_at(index)
-	money += income
-	transaction_completed.emit()
-	return true
-
-func can_reroll() -> bool:
-	return status == Status.LEVEL_CLEARED and money >= shop.reroll_cost()
-
-func reroll() -> bool:
-	if not can_reroll():
-		return false
-	transaction_started.emit("reroll", {"cost": shop.reroll_cost()})
-	money -= shop.reroll_cost()
-	shop.reroll(cats.ids)
-	transaction_completed.emit()
-	return true
-
-# 操作階段與商店期間都可賣出貓牌；效果隨持有清單即時移除。
-func can_sell(id: String) -> bool:
-	return status in [Status.PLAYING, Status.LEVEL_CLEARED] and cats.ids.has(id)
-
-func sell(id: String) -> bool:
-	if not can_sell(id):
-		return false
-	transaction_started.emit("sell", {"cat": id, "income": Market.sell_price(id)})
-	cats.remove(id)
-	money += Market.sell_price(id)
-	transaction_completed.emit()
-	return true
-
-func reorder_cats(ids: Array) -> bool:
-	if ids == cats.ids or not cats.can_reorder(ids):
-		return false
-	transaction_started.emit("reorder", {"cats": ids})
-	cats.reorder(ids)
-	transaction_completed.emit()
-	return true
-
-func _draw(count: int) -> Array:
-	var cards: Array = []
-	for i in count:
-		var drawn: Array = deck.draw(1)
-		if drawn.is_empty():
-			break
-		cards.append(drawn[0])
-		last_draw.append({"card": drawn[0], "remaining": deck.draw_pile.size()})
-	return cards

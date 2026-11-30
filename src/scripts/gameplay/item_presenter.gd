@@ -1,6 +1,6 @@
 extends Node
 
-# 串接商店與轉換牌區的道具購買、使用與賣出；忙碌鎖定與金錢演出由 economy_presenter 提供。
+# 串接商店、抽卡機與轉換牌區的道具購買、使用與賣出；忙碌鎖定與金錢演出由 economy_presenter 提供。
 # 有作用對象的轉換牌按下使用後交給 gameplay 進入選牌模式。
 signal items_changed
 signal hands_upgraded
@@ -9,6 +9,7 @@ signal target_requested(index: int)
 const ItemMarket = preload("res://src/service/shop/item_market.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
+const ShopRules = preload("res://src/configs/shop/shop_config.gd")
 
 var _game: RefCounted
 var _economy: Node
@@ -22,6 +23,7 @@ func setup(game: RefCounted, economy: Node, shop: Control, area: Control) -> voi
 	_area = area
 	_shop.item_buy_requested.connect(_buy)
 	_shop.item_use_requested.connect(_buy_and_use)
+	_shop.gacha_requested.connect(_draw_mark)
 	_area.use_requested.connect(_use)
 	_area.sell_requested.connect(_sell)
 	_area.use_entry = _use_entry
@@ -57,6 +59,20 @@ func _buy_and_use(slot: int) -> void:
 	await _shop.item_slot(slot).play_eat()
 	_shop.play_sold(_shop.item_slot(slot))
 	hands_upgraded.emit()
+	_finish()
+
+# 付款金幣飛進抽卡按鈕，抽到的轉換牌在抽卡機彈出後飛向轉換牌區，落地後彈出。
+func _draw_mark(family: String) -> void:
+	if _economy.busy or not _game.can_draw_mark():
+		return
+	_economy.set_busy(true)
+	_game.draw_mark(family)
+	_economy.pay(_shop.gacha_center(family), ShopRules.GACHA_PRICE)
+	items_changed.emit()
+	var view: Control = _area.get_view(_game.items.size() - 1)
+	view.hide_for_arrival()
+	await _shop.play_gacha(_game.items.back(), view.art_rect())
+	view.play_arrival()
 	_finish()
 
 func _use(index: int) -> void:

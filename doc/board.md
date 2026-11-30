@@ -8,13 +8,13 @@
 
 `src/scenes/card_placement/card_placement.tscn` 使用底色、外框與加號素材，提供 `Initial`、`Available` 兩種狀態。Initial 在下方顯示「放置第一張牌」；Available 顯示加號。點擊待放格送出 `placement_requested(cell)`，合法座標由 board 提供。空盤直接顯示中心起始格，選取一張手牌後啟用點擊。已有卡牌時，本次仍有出牌額度且場上未達容量上限，並且恰好選取一張手牌或正在拖曳手牌，才顯示待放格；出牌後、取消選取、選取多張及進入場上操作模式時收起。拖曳期間 board 依游標位置鎖定最近的合法待放格，被鎖定的格子使用 Hover 配色並以 Back Out 放大，解除時縮回。顯示與收起均使用透明度與縮放補間。收起時立即釋放滑鼠輸入，讓空白處可拖曳鏡頭。
 
-`board.tscn` 的 `content/cards` 包含實際的 playing_card，`content/placements` 包含依規則生成的 card_placement。空盤提供中心初始格；其餘情況收集所有實體卡牌上下左右的空位，合併重複格子並排除已有卡牌的位置。環狀結構內的空格及孤立牌群周圍的空位套用相同規則。合法空位在更新時沿用既有實例，移除的空位完成退場補間後釋放。
+`board.tscn` 的 `content/cards` 包含實際的 playing_card，`content/placements` 包含依規則生成的 card_placement。空盤提供中心初始格；其餘情況收集所有實體卡牌上下左右的空位，合併重複格子並排除已有卡牌的位置。新一關場上只有錨牌、還沒放下本關的牌時，gameplay 將核心的 `start_open` 交給 board，中心初始格以 Initial 狀態另外加入待放格，放下第一張後收起。選取或拖曳空降牌時，gameplay 將 board 的範圍設為空降印章的兩圈，改為收集每張實體卡牌外圍兩圈以內、斜角也算的空位，放下或取消後恢復。環狀結構內的空格及孤立牌群周圍的空位套用相同規則。合法空位在更新時沿用既有實例，移除的空位完成退場補間後釋放。
 
 ## 遊戲串接
 
 `src/scripts/gameplay/gameplay.gd` 將 `src/service/gameplay/run_state.gd` 的手牌、牌陣與操作狀態更新至場景，連接選牌、待放格、操作列、牌型清單及關卡結果。所有操作先通過核心規則，再由畫面呈現結果。放牌可點擊待放格，也可拖曳手牌：本次仍可出牌時，手牌按住移動超過 `START_DISTANCE` 送出 `drag_requested`，gameplay 清除原有選取與場上操作模式，手牌區保留空出的槽位，由 `src/scripts/hand_area/card_drag.gd` 接手卡牌跟隨游標並鎖定落點。游標與合法待放格中心的距離在 `SNAP_RANGE` 倍格子對角線以內時鎖定最近的一格，游標位於固定介面上時不鎖定。放開後由核心放牌，成功時卡牌拍入格子，其餘情況飛回原槽位；場上已滿時手牌不會被拖起，頂部場上張數彈跳提示。拖曳期間暫停盤面與 Combo 的 Hover、資訊 Hover、鏡頭及其他操作，動態詳見 [卡牌動作演出](gameplay_controls.md#放牌交換挖牌與棄牌演出)。放牌、交換、挖牌共用後進先出的操作歷史，撤銷時同時還原牌位、手牌位置與額度，並退回已支付費用；棄牌與補抽立即確認。
 
-盤面可操作時，滑鼠進入場上卡牌，該牌的卡面以自身中心呼吸一次：以 Quart Out 快速放大，再以 Sine In Out 縮回原尺寸，播放期間位於其他牌上層；移出後播完剩餘的部分，重新進入時從當下尺寸接續。Hover 以滑鼠位置比對卡牌格位，Combo 清單、手牌區、操作按鈕與黑邊等固定介面遮住的位置不觸發；縮放作用於 `visual` 子節點，格位與輸入維持原狀。牌型回饋、結算與卡牌動作期間由各自的演出接手卡面，呼吸立即恢復原尺寸並暫停。場上卡牌在挖牌模式可點擊挖除，在交換模式可依序選取兩張交換；選牌模式中不能作用的牌整張變暗，顏色為 `playing_card_config.gd` 的 `DIM_COLOR`。點按盤面上沒有卡牌與待放格的位置時送出 `background_tapped`，滑鼠左鍵與觸控共用 `board_config.gd` 的 `TAP_DISTANCE` 判定點按，轉換牌的選牌模式以此取消。主要牌型依類型使用微暗描邊，一般操作時滑過 Combo 清單，該組卡牌以整組外接矩形中心平滑放大，移開後平滑恢復；卡牌格位和計分資料保持原值，交叉牌依當前組合的中心縮放。牌型回饋期間保留 combo 說明，完成後依游標所在列恢復 Hover 放大；成立與消失流程詳見 [牌型回饋](group_feedback.md)。結算沿用預覽所採用的分組，保留場上卡牌，並依關卡結果補牌、進入過關獎勵或顯示結果畫面。完整規則與責任分工見 [核心遊戲流程](core_gameplay.md)。
+盤面可操作時，滑鼠進入場上卡牌，該牌的卡面以自身中心呼吸一次：以 Quart Out 快速放大，再以 Sine In Out 縮回原尺寸，播放期間位於其他牌上層；移出後播完剩餘的部分，重新進入時從當下尺寸接續。Hover 以滑鼠位置比對卡牌格位，Combo 清單、手牌區、操作按鈕與黑邊等固定介面遮住的位置不觸發；縮放作用於 `visual` 子節點，格位與輸入維持原狀。牌型回饋、結算與卡牌動作期間由各自的演出接手卡面，呼吸立即恢復原尺寸並暫停。場上卡牌在挖牌模式可點擊挖除，在交換模式可依序選取兩張交換；選牌模式中不能作用的牌整張變暗，顏色為 `playing_card_config.gd` 的 `DIM_COLOR`；炸藥包的選牌模式改以待放格作為目標。場上的牌不可點選時仍接收滑鼠進出，滑過時顯示牌面、材質與印章的 Hover。卡面的材質與印章標示由 `src/scripts/playing_card/card_marks.gd` 繪製，詳見 [材質與印章](card_marks.md#卡面與-hover)。點按盤面上沒有卡牌與待放格的位置時送出 `background_tapped`，滑鼠左鍵與觸控共用 `board_config.gd` 的 `TAP_DISTANCE` 判定點按，轉換牌的選牌模式以此取消。主要牌型依類型使用微暗描邊，一般操作時滑過 Combo 清單，該組卡牌以整組外接矩形中心平滑放大，移開後平滑恢復；卡牌格位和計分資料保持原值，交叉牌依當前組合的中心縮放。牌型回饋期間保留 combo 說明，完成後依游標所在列恢復 Hover 放大；成立與消失流程詳見 [牌型回饋](group_feedback.md)。結算沿用預覽所採用的分組，保留場上卡牌，並依關卡結果補牌、進入過關獎勵或顯示結果畫面。完整規則與責任分工見 [核心遊戲流程](core_gameplay.md)。
 
 ## 鏡頭與設定
 
@@ -22,4 +22,4 @@
 
 格距、鏡頭邊距、縮放上下限與動畫時間集中於 `src/configs/board/board_config.gd`，出牌上限共用 `src/configs/gameplay/game_rules.gd`。待放格提示、顏色、補間及被鎖定時的放大倍率與時間集中於 `src/configs/card_placement/card_placement_config.gd`，拖曳的起始距離、浮起、跟隨、擺動與吸附集中於 `src/configs/hand_area/card_drag_config.gd`，手牌向上位移量由 `src/configs/hand_area/hand_area_config.gd` 的 `SELECTED_OFFSET` 控制，場上卡牌與選取中手牌共用的呼吸倍率、放大與縮回時間及場上圖層由 `src/configs/playing_card/card_hover_config.gd` 的 `BREATH_*` 控制，手牌 Hover 的上浮距離、左右與上下的傾斜上限、透視鏡頭距離、跟隨速率、進入與歸位時間及圖層由同檔的 `HOVER_*` 控制，牌型標示的線寬與透明度由 `src/configs/playing_card/playing_card_config.gd` 控制。
 
-`tests/board/board_rules_test.gd` 驗證初始位置、四向相鄰、對角線排除、重複落點、中央補洞、孤島、負座標；`tests/board/camera_math_test.gd` 驗證含待放格的安全適配、手勢縮放與觸控辨識。`tests/motion/hover_tilt_test.gd` 驗證手牌與貓牌 Hover 透視傾斜的方向、雙軸上限、牌緣漸增，以及與幀率無關的平滑跟隨；`tests/motion/breath_pulse_test.gd` 驗證呼吸的起點、峰值、先快後慢的放大、縮回原尺寸、途中重新進入的接續，以及以卡牌中心縮放。單次出牌上限與場上容量上限由核心流程測試驗證。
+`tests/board/board_rules_test.gd` 驗證初始位置、四向相鄰、對角線排除、重複落點、中央補洞、孤島、負座標、外圍兩圈的待放範圍與開放的起始格；`tests/board/camera_math_test.gd` 驗證含待放格的安全適配、手勢縮放與觸控辨識。`tests/motion/hover_tilt_test.gd` 驗證手牌與貓牌 Hover 透視傾斜的方向、雙軸上限、牌緣漸增，以及與幀率無關的平滑跟隨；`tests/motion/breath_pulse_test.gd` 驗證呼吸的起點、峰值、先快後慢的放大、縮回原尺寸、途中重新進入的接續，以及以卡牌中心縮放。單次出牌上限與場上容量上限由核心流程測試驗證。

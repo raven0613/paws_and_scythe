@@ -28,6 +28,14 @@ func _init() -> void:
 		for direction in Config.NEIGHBORS:
 			_check(Rules.can_place(occupied, cell + direction), "Each island exposes neighbors at unrestricted coordinates.")
 	_check(not Rules.can_place(occupied, Config.INITIAL_CELL), "An occupied board does not recreate an unrelated initial cell.")
+	occupied.assign([Config.INITIAL_CELL])
+	var rings := 2
+	var wide: Array[Vector2i] = Rules.get_placements(occupied, rings)
+	_check(wide.size() == (rings * 2 + 1) * (rings * 2 + 1) - 1 and wide.has(Vector2i(2, 2)), "Rings offer the whole square around a card.")
+	_check(not Rules.can_place(occupied, Vector2i(rings + 1, 0), rings), "Cells beyond the rings stay closed.")
+	occupied.assign([Vector2i(5, 5)])
+	_check(Rules.get_placements(occupied, 0, true).has(Config.INITIAL_CELL) and Rules.can_place(occupied, Config.INITIAL_CELL, 0, true), "An open start cell joins the anchors' neighbors.")
+	_check(not Rules.can_place(occupied, Config.INITIAL_CELL), "A closed start cell needs a neighbor.")
 	occupied.clear()
 	for index in range(GameRules.BOARD_LIMIT + GameRules.MAX_PLAYS):
 		occupied.append(Vector2i(index, 0))

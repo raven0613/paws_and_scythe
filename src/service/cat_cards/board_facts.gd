@@ -2,7 +2,7 @@ extends RefCounted
 
 const DIRECTIONS = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
-# 連通性只由實體格子決定，孤島包含單張牌。
+# 連通性只由實體格子決定，孤島包含單張牌；lone_islands 為恰好有一組得分牌型的孤島數。
 static func build(board: Dictionary, groups: Array, scoring: Array) -> Dictionary:
 	var membership := {}
 	var island_count := 0
@@ -26,11 +26,13 @@ static func build(board: Dictionary, groups: Array, scoring: Array) -> Dictionar
 		island_count += 1
 	var scoring_islands := {}
 	for index in scoring:
-		scoring_islands[membership[groups[index].cells[0]]] = true
+		var island: int = membership[groups[index].cells[0]]
+		scoring_islands[island] = scoring_islands.get(island, 0) + 1
 	var recognized := {}
 	for group in groups:
 		for cell in group.cells:
 			recognized[cell] = true
 	return {"hole": hole, "islands": island_count,
 		"all_islands_scoring": scoring_islands.size() == island_count,
+		"lone_islands": scoring_islands.values().count(1),
 		"strays": board.size() - recognized.size()}

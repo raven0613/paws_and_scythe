@@ -85,7 +85,7 @@ static func _money(totals: Dictionary, row: Dictionary, event: Dictionary, after
 		"use_item":
 			totals.conversion += event.detail.get("income", 0)
 			row.income.conversion += event.detail.get("income", 0)
-		"buy", "buy_item":
+		"buy", "buy_item", "gacha":
 			totals.purchase += event.detail.cost
 			row.expenses.purchase += event.detail.cost
 		"reroll":
@@ -98,13 +98,14 @@ static func _money(totals: Dictionary, row: Dictionary, event: Dictionary, after
 				row.income.components[entry.kind] = row.income.components.get(entry.kind, 0) + entry.amount
 
 static func _items(items: Dictionary, event: Dictionary) -> void:
-	if event.kind not in ["buy_item", "use_item", "sell_item"]:
+	if event.kind not in ["buy_item", "gacha", "use_item", "sell_item"]:
 		return
 	var stats: Dictionary = items[event.detail.item.kind][event.detail.item.id]
 	match event.kind:
 		"buy_item":
 			stats.bought += 1
 			stats.used += int(event.detail.used)
+		"gacha": stats.bought += 1
 		"use_item": stats.used += 1
 		"sell_item": stats.sold += 1
 

@@ -6,6 +6,10 @@ const Catalog = preload("res://src/configs/treats/treat_catalog.gd")
 const Market = preload("res://src/service/shop/item_market.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 const Weighted = preload("res://src/service/shop/weighted_pick.gd")
+const Marks = preload("res://src/service/shop/mark_pick.gd")
+const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
+const Materials = preload("res://src/configs/card_marks/material_catalog.gd")
+const Seals = preload("res://src/configs/card_marks/seal_catalog.gd")
 const SAMPLES = 6000
 const TOLERANCE = 0.025
 var failures := 0
@@ -16,6 +20,7 @@ func _init() -> void:
 	_test_weighted_pick()
 	_test_offers()
 	_test_distribution()
+	_test_families()
 	print("Item market tests: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -54,7 +59,8 @@ func _test_offers() -> void:
 			_check(stocked.find(stocked[index]) == index, "One visit offers different items")
 	_check(Market.roll(_rng(), Config.ITEM_SLOTS) == Market.roll(_rng(), Config.ITEM_SLOTS), "Rolls are reproducible from the seed")
 
-# 類別機率固定，抽中尚無品項的類別時留空，各類別的出現率等於自己的類別權重，類別內依品項權重分配。
+# 類別機率固定，抽中尚無品項的類別時留空，各類別的出現率等於自己的類別權重；
+# 類別內依品項權重分配，材質與印章的轉換牌各合成一項，權重為 FAMILY_WEIGHTS。
 func _test_distribution() -> void:
 	var rng := _rng()
 	var kinds := {}
@@ -70,10 +76,37 @@ func _test_distribution() -> void:
 		var expected := _share(Config.ITEM_WEIGHTS, kind) if not definitions.is_empty() else 0.0
 		_check(absf(shown / float(SAMPLES) - expected) < TOLERANCE, "Items appear at their category rate: %s" % kind)
 		var weights := {}
+		var picked := {}
 		for id in definitions:
-			weights[id] = definitions[id].weight
-		for id in weights:
-			_check(absf(counts.get(id, 0) / float(shown) - _share(weights, id)) < TOLERANCE * 2, "Items follow their weights: %s" % id)
+			var family: String = definitions[id].get("family", "")
+			var entry: String = id if family.is_empty() else family
+			weights[entry] = definitions[id].weight if family.is_empty() else Converts.FAMILY_WEIGHTS[family]
+			picked[entry] = picked.get(entry, 0) + counts.get(id, 0)
+		for entry in weights:
+			_check(absf(picked[entry] / float(shown) - _share(weights, entry)) < TOLERANCE * 2, "Items follow their weights: %s" % entry)
+
+# 抽中材質時依材質權重決定種類，抽中印章時依稀有度權重決定稀有度，再從該稀有度的印章中等機率選出。
+func _test_families() -> void:
+	var rng := _rng()
+	var materials := {}
+	var seals := {}
+	for sample in SAMPLES:
+		var material := Marks.pick(rng, "material", [])
+		materials[material] = materials.get(material, 0) + 1
+		var seal := Marks.pick(rng, "seal", [])
+		seals[seal] = seals.get(seal, 0) + 1
+	var material_weights := {}
+	for material in Materials.MATERIALS:
+		material_weights[Converts.material_id(material)] = Materials.MATERIALS[material].weight
+	for id in material_weights:
+		_check(absf(materials.get(id, 0) / float(SAMPLES) - _share(material_weights, id)) < TOLERANCE, "Materials follow their weights: %s" % id)
+	for seal in Seals.SEALS:
+		var rarity: String = Seals.SEALS[seal].rarity
+		var peers: int = Seals.SEALS.values().filter(func(other): return other.rarity == rarity).size()
+		var share := _share(Config.RARITY_WEIGHTS, rarity) / peers
+		_check(absf(seals.get(Converts.seal_id(seal), 0) / float(SAMPLES) - share) < TOLERANCE, "Seals follow their rarity: %s" % seal)
+	var shown := Converts.material_id(Materials.MATERIALS.keys()[0])
+	_check(range(Rules.TEST_SAMPLES).all(func(_i): return Marks.pick(rng, "material", [shown]) != shown), "Shown materials are excluded")
 
 func _share(weights: Dictionary, key: String) -> float:
 	var total := 0
