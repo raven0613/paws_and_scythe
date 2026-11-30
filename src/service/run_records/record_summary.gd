@@ -2,10 +2,11 @@ extends RefCounted
 
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
-const Treats = preload("res://src/configs/treats/treat_catalog.gd")
+const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
+const Items = preload("res://src/service/items/item_catalog.gd")
 
-var _totals := {"settlements": 0, "patterns": {}, "cats": {}, "treats": {},
-	"actions": {}, "money": {"initial": 0, "reward": 0, "sale": 0, "purchase": 0, "reroll": 0}}
+var _totals := {"settlements": 0, "patterns": {}, "cats": {}, "items": {},
+	"actions": {}, "money": {"initial": 0, "reward": 0, "sale": 0, "conversion": 0, "purchase": 0, "reroll": 0}}
 var _levels := {}
 var _seen_groups := {}
 
@@ -15,8 +16,10 @@ func _init() -> void:
 			"valid_groups": 0, "scoring_groups": 0, "new_groups": 0}
 	for id in Catalog.CARDS:
 		_totals.cats[id] = _cat_stats()
-	for id in Treats.TREATS:
-		_totals.treats[id] = {"bought": 0, "used": 0, "sold": 0}
+	for item in Items.all():
+		if not _totals.items.has(item.kind):
+			_totals.items[item.kind] = {}
+		_totals.items[item.kind][item.id] = {"bought": 0, "used": 0, "sold": 0}
 
 func record(event: Dictionary, before: Dictionary, after: Dictionary, definitions: Array) -> void:
 	var level: int = after.level if event.kind in ["start", "advance"] else before.level
@@ -25,7 +28,7 @@ func record(event: Dictionary, before: Dictionary, after: Dictionary, definition
 			"gross_score": 0.0, "score_cost": 0.0, "score_refund": 0.0,
 			"score": 0.0, "status": "playing", "patterns": [], "settlement_scores": [],
 			"cats_start": after.cats, "cats_end": after.cats, "cats": {}, "actions": {},
-			"income": {"reward": 0, "sale": 0, "components": {}}, "expenses": {"purchase": 0, "reroll": 0}}
+			"income": {"reward": 0, "sale": 0, "conversion": 0, "components": {}}, "expenses": {"purchase": 0, "reroll": 0}}
 	var row: Dictionary = _levels[level]
 	row.score = after.score
 	row.status = after.status
@@ -40,7 +43,7 @@ func record(event: Dictionary, before: Dictionary, after: Dictionary, definition
 		_action(row.actions, event.detail.action.kind, 0, -1)
 		row.score_refund += event.detail.action.get("cost", 0)
 	_money(_totals.money, row, event, after)
-	_treats(_totals.treats, event)
+	_items(_totals.items, event)
 	if event.kind == "settle":
 		_totals.settlements += 1
 		row.settlements += 1
@@ -79,6 +82,9 @@ static func _money(totals: Dictionary, row: Dictionary, event: Dictionary, after
 		"sell", "sell_item":
 			totals.sale += event.detail.income
 			row.income.sale += event.detail.income
+		"use_item":
+			totals.conversion += event.detail.get("income", 0)
+			row.income.conversion += event.detail.get("income", 0)
 		"buy", "buy_item":
 			totals.purchase += event.detail.cost
 			row.expenses.purchase += event.detail.cost
@@ -91,13 +97,16 @@ static func _money(totals: Dictionary, row: Dictionary, event: Dictionary, after
 				row.income.reward += entry.amount
 				row.income.components[entry.kind] = row.income.components.get(entry.kind, 0) + entry.amount
 
-static func _treats(treats: Dictionary, event: Dictionary) -> void:
+static func _items(items: Dictionary, event: Dictionary) -> void:
+	if event.kind not in ["buy_item", "use_item", "sell_item"]:
+		return
+	var stats: Dictionary = items[event.detail.item.kind][event.detail.item.id]
 	match event.kind:
 		"buy_item":
-			treats[event.detail.item.id].bought += 1
-			treats[event.detail.item.id].used += int(event.detail.used)
-		"use_item": treats[event.detail.item.id].used += 1
-		"sell_item": treats[event.detail.item.id].sold += 1
+			stats.bought += 1
+			stats.used += int(event.detail.used)
+		"use_item": stats.used += 1
+		"sell_item": stats.sold += 1
 
 static func _patterns(patterns: Dictionary, row: Dictionary, event: Dictionary, definitions: Array, seen: Dictionary) -> void:
 	var present := {}
@@ -124,30 +133,24 @@ static func _patterns(patterns: Dictionary, row: Dictionary, event: Dictionary, 
 			row.patterns.append(kind)
 			patterns[kind].levels += 1
 
+# 規則類依貓牌當次的形態判定，Copy Cat 變成規則類貓牌時同樣計入。
 static func _cats(cats: Dictionary, event: Dictionary, before: Dictionary) -> void:
 	var active := {}
 	for id in before.cats:
 		if not cats.has(id):
 			cats[id] = _cat_stats()
 		cats[id].held_settlements += 1
-		if Catalog.CARDS[id].has("rules"):
+		if Forms.definition(id, before.cat_state.forms).has("rules"):
 			cats[id].rule_settlements += 1
-	_effects(cats, event.detail.result.events, active, false)
+	for effect in event.detail.result.events:
+		if effect.kind == "effect":
+			active[effect.source] = true
+			cats[effect.source].effect_rows += 1
 	for id in active:
 		cats[id].effective_settlements += 1
-
-static func _effects(cats: Dictionary, events: Array, active: Dictionary, repeated: bool) -> void:
-	for event in events:
-		if event.kind in ["effect", "repeat"] and event.source != "":
-			active[event.source] = true
-			var key := "repeat_effect_rows" if repeated else "original_effect_rows"
-			cats[event.source][key] += 1
-		if event.has("calculation"):
-			_effects(cats, event.calculation, active, true)
 
 static func _rate(numerator: int, denominator: int) -> Variant:
 	return float(numerator) / denominator if denominator > 0 else null
 
 static func _cat_stats() -> Dictionary:
-	return {"held_settlements": 0, "effective_settlements": 0,
-		"original_effect_rows": 0, "repeat_effect_rows": 0, "rule_settlements": 0}
+	return {"held_settlements": 0, "effective_settlements": 0, "effect_rows": 0, "rule_settlements": 0}

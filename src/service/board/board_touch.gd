@@ -17,7 +17,7 @@ func press(index: int, position: Vector2) -> void:
 func move(index: int, position: Vector2) -> Dictionary:
 	var previous := points.values()
 	points[index] = position
-	if position.distance_to(_origin) > Config.TOUCH_TAP_DISTANCE:
+	if position.distance_to(_origin) > Config.TAP_DISTANCE:
 		_can_tap = false
 	if points.size() != 2:
 		return {}
@@ -29,7 +29,7 @@ func move(index: int, position: Vector2) -> Dictionary:
 	}
 
 func release(index: int, position: Vector2, canceled: bool) -> bool:
-	var tapped := _can_tap and not canceled and position.distance_to(_origin) <= Config.TOUCH_TAP_DISTANCE
+	var tapped := _can_tap and not canceled and position.distance_to(_origin) <= Config.TAP_DISTANCE
 	points.erase(index)
 	return tapped
 

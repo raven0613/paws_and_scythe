@@ -2,7 +2,7 @@ extends SceneTree
 
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 var failures := 0
 
 func _init() -> void:
@@ -23,9 +23,9 @@ func _init() -> void:
 	_check(game.score == funds - Config.SWAP_COSTS[0], "First swap immediately charges score")
 	_check(game.dig(Vector2i.ZERO), "Dig")
 	_check(game.score == 0, "Both fees are immediately paid")
-	var discarded: int = game.hand[0]
+	var discarded: Card = game.hand[0]
 	_check(game.discard([discarded]), "Discard mid-turn")
-	var replacement: int = game.hand[0]
+	var replacement: Card = game.hand[0]
 	_check(game.undo() and game.board[Vector2i.ZERO] == original[1], "Undo dig restores swapped card")
 	_check(game.score == Config.DIG_COST, "Undo dig refunds fee")
 	_check(game.undo() and game.board[Vector2i.ZERO] == original[0], "Undo swap restores content")
@@ -198,7 +198,7 @@ func _test_reserved_recycling() -> void:
 		game.board[Vector2i(index, 0)] = game.deck.draw_pile.pop_back()
 		index += 1
 	game.score = Config.DIG_COST
-	var dug: int = game.board[Vector2i.ZERO]
+	var dug: Card = game.board[Vector2i.ZERO]
 	game.dig(Vector2i.ZERO)
 	game.discard(game.hand.slice(0, Config.MAX_DISCARD))
 	_check(not game.hand.has(dug), "Recycling excludes reversible dug cards")
@@ -209,8 +209,9 @@ func _check_unique(game) -> void:
 	var all: Array = game.hand + game.board.values() + game.deck.draw_pile + game.deck.discard_pile + game.reserved_cards()
 	var unique := {}
 	for card in all:
-		unique[card] = true
-	_check(all.size() == Config.DECK_SIZE and unique.size() == Config.DECK_SIZE, "All physical cards exist in exactly one location")
+		unique[card] = game.deck.cards.has(card)
+	var owned: int = game.deck.cards.size()
+	_check(all.size() == owned and unique.size() == owned and unique.values().all(func(held): return held), "All owned cards exist in exactly one location")
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:

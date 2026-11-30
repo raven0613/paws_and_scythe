@@ -1,7 +1,6 @@
 extends RefCounted
 
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
 const Patterns = preload("res://src/service/gameplay/poker_patterns.gd")
 
 static func evaluate(board: Dictionary, new_cards: Array, extended_min: int = Config.EXTENDED_MIN, bonuses: Dictionary = Config.HAND_BONUSES) -> Dictionary:
@@ -31,7 +30,7 @@ static func evaluate(board: Dictionary, new_cards: Array, extended_min: int = Co
 	var high_cards: Array = []
 	var high := 0
 	for cell in high_cells:
-		var points := Cards.points(board[cell])
+		var points: int = board[cell].score()
 		high_cards.append({"cell": cell, "points": points})
 		high += points
 	var multiplier := combo_multiplier(groups.size())

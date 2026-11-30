@@ -70,7 +70,7 @@ func _test_touch() -> void:
 	touch.press(0, origin)
 	_check(touch.release(0, origin, false), "A single stationary touch commits a tap on release.")
 	touch.press(0, origin)
-	touch.move(0, origin + Vector2.RIGHT * Config.TOUCH_TAP_DISTANCE * 2)
+	touch.move(0, origin + Vector2.RIGHT * Config.TAP_DISTANCE * 2)
 	touch.move(0, origin)
 	_check(not touch.release(0, origin, false), "Dragging out and back remains a gesture rather than a tap.")
 	touch.press(0, origin)

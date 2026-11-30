@@ -3,7 +3,7 @@ extends SceneTree
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
 const Probe = preload("res://src/configs/gameplay/balance_probe_config.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 const BoardRules = preload("res://src/service/board/board_rules.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
 
@@ -24,7 +24,7 @@ func _init() -> void:
 					cells.assign(game.board.keys())
 					var placements := BoardRules.get_placements(cells)
 					var best_score := -INF
-					var best_card := -1
+					var best_card: Card = null
 					var best_cell := Vector2i.ZERO
 					for card in game.hand:
 						for cell in placements:
@@ -35,7 +35,7 @@ func _init() -> void:
 								best_score = result.total
 								best_card = card
 								best_cell = cell
-					if best_card >= 0:
+					if best_card != null:
 						game.place(best_card, best_cell)
 				game.settle()
 			scores.append(game.score)
@@ -54,7 +54,7 @@ func _discard_unmatched(game: RefCounted) -> void:
 	for card in game.hand:
 		var matches := 0
 		for other in game.hand + game.board.values():
-			if other != card and Cards.rank(card) == Cards.rank(other):
+			if other != card and card.rank == other.rank:
 				matches += 1
 		if matches == 0 and discard.size() < Config.MAX_DISCARD:
 			discard.append(card)

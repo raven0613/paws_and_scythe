@@ -4,7 +4,7 @@ const Catalog = preload("res://src/configs/treats/treat_catalog.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Treats = preload("res://src/service/treats/treat_rules.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 var failures := 0
 
@@ -59,7 +59,7 @@ func _test_run() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
 	_check(game.hand_bonuses == Rules.HAND_BONUSES and game.items.is_empty(), "A run starts from the base scores without items")
-	game.hand = [Cards.id(8, 0), Cards.id(8, 1), Cards.id(5, 2)]
+	game.hand = [Card.new(8, 0), Card.new(8, 1), Card.new(5, 2)]
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
 	var before: float = game.preview().base
@@ -88,7 +88,7 @@ func _score(board: Dictionary, bonuses: Dictionary) -> float:
 func _line(ranks: Array, suits: Array) -> Dictionary:
 	var board := {}
 	for x in ranks.size():
-		board[Vector2i(x, 0)] = Cards.id(ranks[x], suits[x])
+		board[Vector2i(x, 0)] = Card.new(ranks[x], suits[x])
 	return board
 
 func _check(ok: bool, message: String) -> void:

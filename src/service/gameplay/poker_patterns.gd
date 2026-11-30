@@ -1,9 +1,9 @@
 extends RefCounted
 
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
 
 # 回傳連續格子的合法牌型與分數，分組器依牌型階級選取；bonuses 為各牌型目前的達成分數。
+# 牌型分數取每張牌提供的分數，即點數加永久加分。
 static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN, bonuses: Dictionary = Config.HAND_BONUSES) -> Array:
 	var counts := {}
 	var same_suit := true
@@ -11,13 +11,12 @@ static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN, bo
 	var rank_runs := 0
 	var previous_rank := -1
 	for card in cards:
-		var rank_value := Cards.rank(card)
-		if rank_value != previous_rank:
+		if card.rank != previous_rank:
 			rank_runs += 1
-		previous_rank = rank_value
-		card_points += Cards.points(card)
-		counts[rank_value] = counts.get(rank_value, 0) + 1
-		same_suit = same_suit and Cards.suit(card) == Cards.suit(cards[0])
+		previous_rank = card.rank
+		card_points += card.score()
+		counts[card.rank] = counts.get(card.rank, 0) + 1
+		same_suit = same_suit and card.suit == cards[0].suit
 	var frequencies: Array = counts.values()
 	frequencies.sort()
 	var kinds: Array = []
@@ -30,7 +29,8 @@ static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN, bo
 		[2, 3]:
 			if rank_runs == 2:
 				kinds.append("full_house")
-		[4]: kinds.append("four")
+	if counts.size() == 1 and cards.size() >= Config.FOUR_SIZE:
+		kinds.append("four")
 	if cards.size() >= extended_min:
 		var straight := _is_straight(counts, cards.size())
 		if straight:
@@ -44,6 +44,8 @@ static func candidates(cards: Array, extended_min: int = Config.EXTENDED_MIN, bo
 		var bonus: float = bonuses[kind]
 		if kind in ["straight", "flush", "straight_flush"]:
 			bonus *= 1 + (cards.size() - Config.EXTENDED_MIN) * Config.LENGTH_BONUS
+		elif kind == "four":
+			bonus *= 1 + (cards.size() - Config.FOUR_SIZE) * Config.FOUR_LENGTH_BONUS
 		result.append({"kind": kind, "score": bonus + card_points})
 	return result
 

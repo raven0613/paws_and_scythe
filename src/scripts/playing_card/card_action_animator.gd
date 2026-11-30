@@ -73,7 +73,7 @@ func play_dig(card: Control) -> void:
 	var pose := _capture(card)
 	var side := -1.0 if _rng.randi_range(0, 1) == 0 else 1.0
 	var duration := _dig_duration(card, pose.position, side)
-	_dig_paths[card.card_id] = {"side": side, "duration": duration}
+	_dig_paths[card.card] = {"side": side, "duration": duration}
 	var timeline := create_tween().set_speed_scale(Config.DIG_SPEED)
 	timeline.tween_method(_shake_progress.bind(card, pose.position), 0.0, 1.0, Config.DIG_SHAKE_DURATION)
 	timeline.tween_method(_dig_progress.bind(card, pose.position, side, duration), 0.0, 1.0, duration / Config.DIG_EJECT_SPEED)
@@ -83,8 +83,8 @@ func play_dig(card: Control) -> void:
 
 func play_undo_dig(card: Control) -> void:
 	var pose := _capture(card)
-	var path: Dictionary = _dig_paths[card.card_id]
-	_dig_paths.erase(card.card_id)
+	var path: Dictionary = _dig_paths[card.card]
+	_dig_paths.erase(card.card)
 	# 鏡頭可在兩次操作之間移動；沿同一拋物線延伸起點至目前畫面下方。
 	var parent_transform: Transform2D = card.get_parent().get_global_transform_with_canvas()
 	var bottom := parent_transform.affine_inverse() * Vector2(0.0, card.get_viewport_rect().end.y)
@@ -100,6 +100,19 @@ func play_undo_dig(card: Control) -> void:
 	flight.land(timeline, duration)
 	await timeline.finished
 	flight.finish()
+	_restore(card, pose)
+
+# 永久刪除：牌原地抬起放大，再旋轉縮小到零後隱藏。
+func play_delete(card: Control) -> void:
+	var pose := _capture(card)
+	var lifted: Vector2 = pose.position + Vector2.UP * card.size.y * Config.DELETE_LIFT_HEIGHT
+	var timeline := create_tween()
+	timeline.tween_property(card, "scale", pose.scale * Config.DELETE_LIFT_SCALE, Config.DELETE_LIFT_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	timeline.parallel().tween_property(card, "position", lifted, Config.DELETE_LIFT_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	timeline.tween_property(card, "scale", Vector2.ZERO, Config.DELETE_SHRINK_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	timeline.parallel().tween_property(card, "rotation", Config.DELETE_SPIN, Config.DELETE_SHRINK_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await timeline.finished
+	card.hide()
 	_restore(card, pose)
 
 func play_discard(cards: Array[Control]) -> void:

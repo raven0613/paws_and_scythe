@@ -2,7 +2,7 @@ extends SceneTree
 
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
 const Resolver = preload("res://src/service/cat_cards/cat_resolver.gd")
 const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
@@ -11,6 +11,7 @@ var failures := 0
 func _init() -> void:
 	_test_runs()
 	_test_selection()
+	_test_dragon()
 	_test_extended()
 	_test_specialists()
 	_test_geometry()
@@ -31,32 +32,46 @@ func _test_runs() -> void:
 		_check(result.total == raw.total + fixture[1] * _value("consecutive"), "Runs count adjacent equal ranks within the adopted group")
 		var events: Array = result.events.filter(func(e): return e.source == "consecutive")
 		_check(events.size() == (1 if fixture[1] > 0 else 0), "One accumulated addition per group")
-	var board := _line([8, 8, 8])
+	var board := _line([8, 8])
+	board[Vector2i(0, 1)] = Card.new(8, 2)
 	var raw := Scoring.evaluate(board, [])
-	_check(_resolve(board, ["consecutive", "copy"]).total == (raw.base + 2 * _value("consecutive")) * (1 + _value("copy")), "Replay rebuilds the accumulated run bonus")
-	board = _line([8, 8])
-	board[Vector2i(0, 1)] = Cards.id(8, 2)
-	raw = Scoring.evaluate(board, [])
 	_check(_resolve(board, ["consecutive"]).total == (raw.base + raw.combo * _value("consecutive")) * raw.multiplier, "Crossing runs count independently in each direction")
 
 func _test_selection() -> void:
 	var board := _line([8, 8])
 	board.merge(_line([9, 9], 2))
-	board[Vector2i(5, 5)] = Cards.id(2, 0)
+	board[Vector2i(5, 5)] = Card.new(2, 0)
 	var raw := Scoring.evaluate(board, [])
-	var result := _resolve(board, ["champion", "copy", "solo", "strays", "single_length"])
-	var expected: float = raw.groups[0].score * _value("champion") * (1 + _value("strays")) * (1 + _value("copy"))
-	_check(result.total == expected, "Champion permits copy but valid-group solo conditions remain false; strays exclude all recognized cards")
-	_check(result.combo == 1 and result.groups[1].total_score == 0 and not result.groups[1].scoring, "Suppressed groups award neither points nor combo")
+	var result := _resolve(board, ["champion", "solo", "strays"])
+	var expected: float = raw.groups[0].score * _value("champion") * (1 + _value("strays")) * _value("solo")
+	_check(result.total == expected, "Champion keeps solo at full strength; strays exclude all recognized cards")
+	_check(result.combo == 1 and result.groups[1].score == 0 and not result.groups[1].scoring, "Suppressed groups award neither points nor combo")
 	_check(result.groups.size() == raw.groups.size(), "Recognition and stable list indices survive selection")
 	_check(result.events[0].kind == "selection" and result.events[0].group == 0, "Selection is visible before scoring")
 	board = _line([8, 8])
 	board.merge(_line([8, 8], 2, 2))
 	result = _resolve(board, ["champion"])
 	_check(result.groups[0].scoring and not result.groups[1].scoring, "Original highest ties select the first group")
-	board = _line([8, 8])
+
+# 一條龍讓最長的一組乘以張數的固定比例；同長時取原始分數最高、同分在清單前的一組。
+func _test_dragon() -> void:
+	var rate: float = _value("single_length")
+	var board := _line([2, 3, 4, 5, 6, 7])
+	board.merge(_line([9, 9], 2))
+	var raw := Scoring.evaluate(board, [])
+	var result := _resolve(board, ["single_length"])
+	var straight: Dictionary = raw.groups.filter(func(g): return g.kind == "straight")[0]
+	var expected: float = (raw.base + straight.score * (rate * straight.cells.size() - 1)) * raw.multiplier
+	_check(is_equal_approx(result.total, expected), "The longest hand multiplies by half its length")
+	board = _line([2, 3, 4, 5, 6])
+	board.merge(_line([9, 10, 11, 12, 13], 2))
+	raw = Scoring.evaluate(board, [])
 	result = _resolve(board, ["single_length"])
-	_check(result.total == Scoring.evaluate(board, []).total * board.size(), "Single valid hand multiplies by its length")
+	var dragon: Array = result.events.filter(func(e): return e.source == "single_length")
+	_check(dragon.size() == 1 and dragon[0].group == 0 and raw.groups[0].score > raw.groups[1].score, "Equal lengths choose the highest original score")
+	board = _line([8, 8])
+	board.merge(_line([9, 9], 2))
+	_check(_resolve(board, ["single_length"]).total == Scoring.evaluate(board, []).total, "Two-card hands multiply by one")
 
 func _test_extended() -> void:
 	var minimum: int = Catalog.CARDS.sixfold.rules.extended_min
@@ -64,9 +79,9 @@ func _test_extended() -> void:
 	_check(_resolve(board, ["sixfold"]).groups.is_empty(), "Five-card straight flush fails modified recognition")
 	board = _line([2, 3, 4, 5, 6, 7])
 	var raw := Scoring.evaluate(board, [])
-	var result := _resolve(board, ["sixfold", "copy"])
+	var result := _resolve(board, ["sixfold"])
 	_check(result.groups[0].original_score == raw.groups[0].score, "Long bonus remains anchored to the original minimum")
-	_check(result.total == raw.base * (1 + _value("copy")) * (raw.multiplier + _value("sixfold")), "Each qualifying group gives combo once across replays")
+	_check(result.total == raw.base * (raw.multiplier + _value("sixfold")), "Each qualifying group gives combo once")
 	_check(result.groups[0].cells.size() == minimum, "Six-card group qualifies")
 	for ranks in [[2, 3, 4, 5, 6, 7], [2, 4, 6, 8, 10, 12]]:
 		board = _line(ranks, 0, 0, true)
@@ -96,15 +111,15 @@ func _test_specialists() -> void:
 
 func _test_geometry() -> void:
 	var board := _line([8, 8])
-	board[Vector2i(0, 2)] = Cards.id(2, 0)
-	board[Vector2i(-1, 1)] = Cards.id(3, 0)
-	board[Vector2i(1, 1)] = Cards.id(4, 0)
+	board[Vector2i(0, 2)] = Card.new(2, 0)
+	board[Vector2i(-1, 1)] = Card.new(3, 0)
+	board[Vector2i(1, 1)] = Card.new(4, 0)
 	var raw := Scoring.evaluate(board, [])
 	_check(_resolve(board, ["hollow"]).total == raw.total * _value("hollow"), "Four orthogonal neighbors enclose an empty cell")
 	board.erase(Vector2i(-1, 1))
 	_check(_resolve(board, ["hollow"]).total == Scoring.evaluate(board, []).total, "Three neighbors leave the cell open")
-	board[Vector2i(-1, 1)] = Cards.id(3, 0)
-	board[Vector2i(0, 1)] = Cards.id(5, 0)
+	board[Vector2i(-1, 1)] = Card.new(3, 0)
+	board[Vector2i(0, 1)] = Card.new(5, 0)
 	_check(_resolve(board, ["hollow"]).total == Scoring.evaluate(board, []).total, "Occupied center is not a hole")
 	board = _line([8, 8])
 	board.merge(_line([9, 9], 2))
@@ -113,7 +128,7 @@ func _test_geometry() -> void:
 	raw = Scoring.evaluate(board, [])
 	_check(_resolve(board, ["islands"]).total == raw.total * _value("islands"), "Three scoring islands activate")
 	_check(_resolve(board, ["islands", "champion"]).total == _resolve(board, ["champion"]).total, "Every island needs an eligible scoring group")
-	board[Vector2i(0, 6)] = Cards.id(2, 0)
+	board[Vector2i(0, 6)] = Card.new(2, 0)
 	_check(_resolve(board, ["islands"]).total == Scoring.evaluate(board, []).total, "Singleton island prevents activation")
 
 func _test_resources() -> void:
@@ -132,7 +147,7 @@ func _resolve(board: Dictionary, ids: Array, state: Dictionary = {}) -> Dictiona
 func _line(ranks: Array, y := 0, suit_offset := 0, same_suit := false) -> Dictionary:
 	var board := {}
 	for x in ranks.size():
-		board[Vector2i(x, y)] = Cards.id(ranks[x], suit_offset if same_suit else (x + suit_offset) % Rules.SUITS.size())
+		board[Vector2i(x, y)] = Card.new(ranks[x], suit_offset if same_suit else (x + suit_offset) % Rules.SUITS.size())
 	return board
 
 func _value(id: String) -> float:

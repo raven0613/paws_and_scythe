@@ -108,10 +108,10 @@ func _append_segment(events: Array, start: int, end: int) -> void:
 		"reveal":
 			_append_reveal(first)
 			return
-		"effect", "repeat":
+		"effect":
 			_append_effect(events.slice(start, end), final)
 		"group_award":
-			var after_rows: bool = start > 0 and (_is_group_effect(events[start - 1]) or events[start - 1].kind == "repeat")
+			var after_rows: bool = start > 0 and _is_group_effect(events[start - 1])
 			_append_awards(events.slice(start, end), final, after_rows)
 		"combo_apply":
 			_append_count(_score.get_node("number"), first.after, Config.COUNT_DURATION, final,

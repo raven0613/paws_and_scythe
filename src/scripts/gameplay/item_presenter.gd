@@ -1,10 +1,14 @@
 extends Node
 
 # 串接商店與轉換牌區的道具購買、使用與賣出；忙碌鎖定與金錢演出由 economy_presenter 提供。
+# 有作用對象的轉換牌按下使用後交給 gameplay 進入選牌模式。
 signal items_changed
 signal hands_upgraded
+signal target_requested(index: int)
 
 const ItemMarket = preload("res://src/service/shop/item_market.gd")
+const Items = preload("res://src/service/items/item_catalog.gd")
+const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
 
 var _game: RefCounted
 var _economy: Node
@@ -20,6 +24,16 @@ func setup(game: RefCounted, economy: Node, shop: Control, area: Control) -> voi
 	_shop.item_use_requested.connect(_buy_and_use)
 	_area.use_requested.connect(_use)
 	_area.sell_requested.connect(_sell)
+	_area.use_entry = _use_entry
+
+# 按下即生效的道具在操作階段與商店期間可用；轉換牌只在操作階段可用，牌庫達下限時停用刪牌的轉換牌並顯示原因。
+func _use_entry(index: int) -> Dictionary:
+	var item: Dictionary = _game.items[index]
+	if Items.target(item).is_empty():
+		return {"disabled": not _game.can_use_item(index)}
+	if _game.blocked_by_floor(item):
+		return {"disabled": true, "text": Converts.FLOOR_TEXT, "warning": true}
+	return {"disabled": not _game.can_target_item(index)}
 
 # 付款金幣飛進商品格，同時道具飛向轉換牌區的新位置，落地後彈出。
 func _buy(slot: int) -> void:
@@ -46,7 +60,12 @@ func _buy_and_use(slot: int) -> void:
 	_finish()
 
 func _use(index: int) -> void:
-	if _economy.busy or not _game.can_handle_item(index):
+	if _economy.busy:
+		return
+	if _game.can_target_item(index):
+		target_requested.emit(index)
+		return
+	if not _game.can_use_item(index):
 		return
 	_economy.set_busy(true)
 	_game.use_item(index)

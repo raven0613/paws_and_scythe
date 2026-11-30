@@ -10,6 +10,7 @@ const Market = preload("res://src/service/shop/cat_market.gd")
 const Shop = preload("res://src/service/shop/shop_state.gd")
 const ItemMarket = preload("res://src/service/shop/item_market.gd")
 const Treats = preload("res://src/configs/treats/treat_catalog.gd")
+const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
 var failures := 0
 
 func _init() -> void:
@@ -17,6 +18,7 @@ func _init() -> void:
 	_test_actions()
 	_test_economy()
 	_test_items()
+	_test_conversions()
 	_test_effects()
 	_test_lifecycle()
 	_test_observer()
@@ -94,9 +96,9 @@ func _test_items() -> void:
 		seed_value = Rules.TEST_SEED + offset
 		market.rng.seed = seed_value
 		market.open([])
-		if not market.item_offers.has({}):
+		if market.item_offers.all(func(item: Dictionary): return item.get("kind") == "treat"):
 			break
-	if market.item_offers.has({}):
+	if not market.item_offers.all(func(item: Dictionary): return item.get("kind") == "treat"):
 		_check(false, "Shop fixture needs two available treats")
 		return
 	var kept: Dictionary = market.item_offers[0]
@@ -115,8 +117,8 @@ func _test_items() -> void:
 	var doc: Dictionary = log.document()
 	_check(doc.summary.money.purchase == spent, "Item purchases count as purchase expense")
 	_check(doc.summary.money.sale == ItemMarket.sell_price(kept), "Item sales count as sale income")
-	_check(doc.summary.treats[kept.id] == {"bought": 1, "used": 1, "sold": 1}, "Treats track purchases, uses and sales")
-	_check(doc.summary.treats[eaten.id] == {"bought": 1, "used": 1, "sold": 0}, "Buying for immediate use counts as a use")
+	_check(doc.summary.items.treat[kept.id] == {"bought": 1, "used": 1, "sold": 1}, "Treats track purchases, uses and sales")
+	_check(doc.summary.items.treat[eaten.id] == {"bought": 1, "used": 1, "sold": 0}, "Buying for immediate use counts as a use")
 	var purchases: Array = doc.events.filter(func(event): return event.kind == "buy_item")
 	var purchase: Dictionary = purchases.front()
 	var immediate: Dictionary = purchases.back()
@@ -131,6 +133,28 @@ func _test_items() -> void:
 	_check(final.items.is_empty() and final.hand_bonuses == game.hand_bonuses, "Replay preserves inventory and upgrades across levels")
 	_check(final.hand_bonuses[kept.id] == Rules.HAND_BONUSES[kept.id] + Treats.TREATS[kept.id].upgrade, "Inventory use upgrades the recorded hand")
 
+# 轉換牌記錄目標卡牌 ID、補抽與收入；整副牌的變動可從逐筆狀態還原。
+func _test_conversions() -> void:
+	var game = Run.new()
+	var log = Recorder.new(game)
+	game.start(Rules.TEST_SEED, [], "test", [{"kind": "convert", "id": "scratch"}, {"kind": "convert", "id": "recycle"}])
+	var shredded: RefCounted = game.hand[0]
+	game.apply_item(0, shredded)
+	game.place(game.hand[0], Vector2i.ZERO)
+	var recycled: RefCounted = game.board[Vector2i.ZERO]
+	game.apply_item(0, recycled)
+	var doc: Dictionary = log.document()
+	var uses: Array = doc.events.filter(func(event): return event.kind == "use_item")
+	_check(uses[0].detail.card == shredded.id and uses[0].detail.draws.size() == 1, "Scratch records its target and the replacement draw")
+	_check(uses[1].detail.card == recycled.id and uses[1].detail.draws.is_empty(), "Recycle records its target without a draw")
+	var final := _state_at(doc)
+	var ids: Array = final.deck.map(func(card): return card.id)
+	_check(final.deck.size() == Rules.DECK_SIZE - 2 and not ids.has(shredded.id) and not ids.has(recycled.id), "Replay removes deleted cards from the deck")
+	_check(final.board.is_empty() and final.hand == game.hand.map(func(card): return card.id), "Replay keeps hand and board as card IDs")
+	var income := Converts.recycle_income(recycled.points())
+	_check(doc.summary.money.conversion == income and final.money == Rules.STARTING_MONEY + income, "Recycle income is tracked separately")
+	_check(doc.summary.items.convert.scratch.used == 1 and doc.summary.items.convert.recycle.used == 1, "Conversion uses are counted per item")
+
 func game_reward(doc: Dictionary) -> int:
 	var settlement: Dictionary = doc.events.filter(func(e): return e.kind == "settle")[0]
 	return _state_at(doc, settlement.id).reward.total
@@ -140,16 +164,16 @@ func _test_effects() -> void:
 	var log = Recorder.new(game)
 	game.start(Rules.TEST_SEED, ["matching", "copy"])
 	# A pair uses the same rank across two suits.
-	game.hand = [0, Rules.RANKS.size()]
+	game.hand = [game.deck.cards[0], game.deck.cards[Rules.RANKS.size()]]
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
 	game.settle()
 	var cats: Dictionary = log.document().summary.cats
-	_check(cats.matching.held_settlements == 1 and cats.matching.effective_settlements == 1, "Repeated calculations count as one effective settlement")
-	_check(cats.matching.original_effect_rows == 1 and cats.matching.repeat_effect_rows == 1, "Copy calculations are separate from original effects")
-	_check(cats.copy.effective_settlements == 1, "Copy itself counts as effective")
+	_check(cats.matching.held_settlements == 1 and cats.matching.effective_settlements == 1, "Effective settlements count each settlement once")
+	_check(cats.matching.effect_rows == 1 and cats.copy.effect_rows == 1, "Copy Cat records its own rows in its copied form")
+	_check(cats.copy.effective_settlements == 1 and cats.copy.rule_settlements == 0, "Copied numeric form counts as effective instead of a rule")
 	_check(log.document().summary.patterns.pair.settlement_rate == 1.0, "Pattern occurrence uses settlement denominator")
-	game.hand = [1]
+	game.hand = [game.deck.cards[1]]
 	game.place(game.hand[0], Vector2i.DOWN)
 	game.settle()
 	var patterns: Dictionary = log.document().summary.patterns
@@ -205,7 +229,8 @@ func _test_observer() -> void:
 		game.place(game.hand[0], Vector2i.ZERO)
 		game.settle()
 		game.open_shop()
-	_check(observed.hand == control.hand and observed.deck.rng.state == control.deck.rng.state, "Recording preserves deck randomness")
+	var ids := func(cards: Array): return cards.map(func(card): return card.id)
+	_check(ids.call(observed.hand) == ids.call(control.hand) and observed.deck.rng.state == control.deck.rng.state, "Recording preserves deck randomness")
 	_check(observed.shop.offers == control.shop.offers and observed.shop.rng.state == control.shop.rng.state, "Recording preserves shop randomness")
 	_check(observed.score == control.score, "Recording preserves scoring")
 	observed.reorder_cats(["compact", "combo"])

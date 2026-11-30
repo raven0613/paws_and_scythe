@@ -9,6 +9,7 @@ const Config = preload("res://src/configs/cat_cards/cat_feedback_config.gd")
 const Activation = preload("res://src/configs/cat_cards/cat_activation_config.gd")
 const Numbers = preload("res://src/configs/gameplay/gameplay_ui_config.gd")
 const Effects = preload("res://src/service/cat_cards/effect_rules.gd")
+const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
 const CardMotion = preload("res://src/service/cat_cards/activation/card_motion.gd")
 const Badge = preload("res://src/scripts/cat_cards/activation/activation_badge.gd")
 const CardTilt = preload("res://src/scripts/motion/card_tilt.gd")
@@ -19,6 +20,8 @@ const Vanish = preload("res://src/scripts/motion/vanish.gd")
 const DragConfig = preload("res://src/configs/cat_card_area/cat_drag_config.gd")
 const Math = preload("res://src/service/playing_card/flight_math.gd")
 var cat_id := ""
+# 卡面目前呈現的卡池 ID，變身中的 Copy Cat 為對象的 ID。
+var form_id := ""
 var description_text := ""
 var interaction_enabled := false
 var _badge: Node2D
@@ -54,21 +57,26 @@ func _ready() -> void:
 func _hover_content() -> Array:
 	if cat_id.is_empty():
 		return ["", ""]
-	var definition: Dictionary = Catalog.CARDS[cat_id]
+	var definition: Dictionary = Catalog.CARDS[form_id]
 	return ["%s / %s" % [definition.name, definition.rarity], description_text]
 
 # potency 為持有位置的效益倍數：說明與目前加成顯示調整後的數值，效果說明後方標示加倍或減半。
-func configure(id: String, state: Dictionary, potency := 1.0) -> void:
+# 變身中的 Copy Cat 以對象的卡面、名稱與說明呈現；維持原樣時以 upcoming 列出下一關會變成的貓牌。
+func configure(id: String, state: Dictionary, potency := 1.0, upcoming := "") -> void:
 	cat_id = id
-	$carry/visual/artwork.texture = load(Catalog.art(id))
-	var definition: Dictionary = Catalog.CARDS[id]
+	var forms: Dictionary = state.get("forms", {})
+	form_id = Forms.card(id, forms)
+	$carry/visual/artwork.texture = load(Catalog.art(form_id))
+	var definition := Forms.definition(id, forms)
 	var overrides := {}
 	if definition.has("value"):
-		overrides.value = Effects.boost(definition.op, definition.value, potency)
-	description_text = Catalog.description(id, overrides) + _potency_tag(potency)
+		overrides.value = Effects.shown_value(definition, potency)
+	description_text = Catalog.description(form_id, overrides) + _potency_tag(potency)
 	if Config.CURRENT_AMOUNT_MEASURES.has(definition.get("measure")):
 		var amount := Effects.amount(definition, state, -1, potency)
 		description_text += "\n" + Config.CURRENT_AMOUNT_TEXT % Numbers.precise(amount)
+	if not upcoming.is_empty():
+		description_text += "\n" + Config.NEXT_FORM_TEXT % Catalog.CARDS[upcoming].name
 
 static func _potency_tag(potency: float) -> String:
 	if potency == 1.0:

@@ -21,7 +21,7 @@
 
 `達成分數 = 開局達成分數 + 本輪已使用的對應加分`
 
-核心以 `run_state.gd` 的 `hand_bonuses` 保存各牌型目前的達成分數，預覽與結算讀取同一份資料。順子、同花與同花順的延伸加成以新的基底計算，例如順子開局為 100，使用一個肉泥條後為 170，六張順子的達成分數為 `170 × 1.5 = 255`。牌型辨識固定依 [主規格](spec.md#7-牌型辨識與持續計分) 的階級選取。Combo 清單排序與以原始分數最高為目標的貓牌讀取升級後的分數。
+核心以 `run_state.gd` 的 `hand_bonuses` 保存各牌型目前的達成分數，預覽與結算讀取同一份資料。順子、同花、同花順與四條的延伸加成以新的基底計算，例如順子開局為 100，使用一個肉泥條後為 170，六張順子的達成分數為 `170 × 1.5 = 255`。牌型辨識固定依 [主規格](spec.md#7-牌型辨識與持續計分) 的階級選取。Combo 清單排序與以原始分數最高為目標的貓牌讀取升級後的分數。
 
 ## 取得與使用
 
@@ -37,14 +37,15 @@
 
 `BITE_COUNT` 設定幾口咬完，`DURATION` 設定總秒數。每口間隔為總秒數除以口數，最後一口落在總秒數，數字同時跑完。每口從剩餘圖案最上方 `BITE_TOP_RANGE` 高度比例內的上緣輪廓隨機取一個像素為圓心，取走距離最近的一份像素；比例越小越嚴格由上往下，越大左右變化越多。份量依各口權重分配整個圖案，權重在 1 上下浮動 `BITE_AMOUNT_JITTER`，設為 0 時每口相同。咬痕依實際不透明像素計算，細長與多塊的圖案每口都咬在圖案上。
 
-買下的點心沿弧線飛到轉換牌區，落地後從零彈出並旋轉抖動；賣出時往上彈起放大，再旋轉縮小消失並噴出金幣。持有數改變時，其餘點心滑到新位置。參數集中於 `src/configs/treats/treat_motion_config.gd`。
+買下的點心沿弧線飛到轉換牌區，落地後從零彈出並旋轉抖動；賣出時往上彈起放大，再旋轉縮小消失並噴出金幣。持有數改變時，其餘點心滑到新位置。吃掉演出的參數集中於 `src/configs/treats/treat_motion_config.gd`；Hover、取得、賣出與滑動由貓點心與 [轉換牌](convert_cards.md) 共用，參數集中於 `src/configs/items/item_motion_config.gd`。
 
 ## 設定與結構
 
 | 檔案                                                    | 責任                                                     |
 | ------------------------------------------------------- | -------------------------------------------------------- |
 | `configs/treats/treat_catalog.gd`                       | 名稱、加分、買價、權重與說明文字。                       |
-| `configs/treats/treat_motion_config.gd`                 | 吃掉、加分文字、碎屑、Hover、取得與賣出的演出參數。      |
+| `configs/treats/treat_motion_config.gd`                 | 吃掉、加分文字與碎屑的演出參數。                         |
+| `configs/items/item_motion_config.gd`                   | 道具共用的 Hover、取得、賣出與滑動演出參數。             |
 | `configs/convert_card_area/convert_card_area_config.gd` | 道具槽位、間距、編輯器預覽數與按鈕文字。                 |
 | `configs/ui/action_menu_config.gd`                      | 彈出按鈕組的尺寸與演出。                                 |
 | `service/treats/treat_rules.gd`                         | 計算使用後的各牌型達成分數。                             |
@@ -54,7 +55,8 @@
 | `service/shop/item_market.gd`                           | 道具上架、買價與賣價。                                   |
 | `service/gameplay/run_state.gd`                         | 持有的道具、各牌型達成分數，以及購買、使用與賣出的判定。 |
 | `scenes/treats/treat.tscn`                              | 商店與轉換牌區共用的貓點心場景。                         |
-| `scripts/treats/`                                       | 貓點心的呈現、吃掉演出、碎屑與加分文字。                 |
+| `scripts/items/item_view.gd`                            | 道具共用的點擊、Hover、滑動、取得與賣出。                |
+| `scripts/treats/`                                       | 貓點心的卡面與說明、吃掉演出、碎屑與加分文字。           |
 | `scripts/convert_card_area/convert_card_area.gd`        | 持有道具的排列、滑動與按鈕。                             |
 | `scripts/gameplay/item_presenter.gd`                    | 串接商店與轉換牌區的購買、使用與賣出演出。               |
 | `scripts/ui/action_menu.gd`                             | 貓牌與道具共用的彈出按鈕組。                             |

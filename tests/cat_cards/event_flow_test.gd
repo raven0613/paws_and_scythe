@@ -2,10 +2,12 @@ extends SceneTree
 
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
+const Deck = preload("res://src/service/gameplay/deck.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
 const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
 const Resolver = preload("res://src/service/cat_cards/cat_resolver.gd")
+const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
 var failures := 0
 
 func _init() -> void:
@@ -13,7 +15,9 @@ func _init() -> void:
 	rng.seed = Rules.TEST_SEED
 	for sample in Rules.TEST_SAMPLES:
 		var board := {}
-		var deck: Array = range(Rules.DECK_SIZE)
+		var standard = Deck.new()
+		standard.build()
+		var deck: Array = standard.cards
 		for i in range(Rules.BOARD_LIMIT - 1):
 			var chosen := rng.randi_range(0, deck.size() - 1)
 			board[Vector2i(i % Rules.EXTENDED_MIN, i / Rules.EXTENDED_MIN)] = deck.pop_at(chosen)
@@ -28,7 +32,6 @@ func _init() -> void:
 		_check(result.combo == result.groups.filter(func(g): return g.scoring).size(), "Combo counts eligible scoring groups")
 	_test_shared_activation()
 	_test_highest_tie()
-	_test_copy_award()
 	_test_copy_champion()
 	print("Cat event flow: %d failures" % failures)
 	quit(1 if failures else 0)
@@ -42,13 +45,6 @@ func _replay(result: Dictionary) -> void:
 	var award_counts := {}
 	for event in result.events:
 		match event.kind:
-			"repeat":
-				_check(is_equal_approx(group_values[event.group], event.before), "Repeat preserves the accumulated group score")
-				_check(event.op == "add", "Repeat adds its independently calculated score")
-				_check(is_equal_approx(event.after, event.before + event.amount), "Repeat continues from the preceding total")
-				_check(event.after >= event.before, "Extra scoring increases the group total")
-				_verify_calculation(event, result.groups[event.group].original_score)
-				group_values[event.group] = event.after
 			"combo_apply":
 				_check(is_equal_approx(totals.subtotal, event.before), "Combo receives exact subtotal")
 				totals.total = totals.subtotal * totals.multiplier
@@ -74,10 +70,10 @@ func _replay(result: Dictionary) -> void:
 				totals.subtotal = event.after
 	_check(is_equal_approx(totals.total, result.total), "Replaying events reconstructs exact final score")
 	for i in result.groups.size():
-		_check(is_equal_approx(awards.get(i, 0.0), result.groups[i].total_score), "Preview group total includes all passes")
+		_check(is_equal_approx(awards.get(i, 0.0), result.groups[i].score), "Each award equals the final group score")
 		_check(award_counts.get(i, 0) == (1 if result.groups[i].scoring else 0), "Each scoring group awards its complete score exactly once")
 
-# 所有組先完成貓牌加成與額外計分，再依 Combo 清單順序入帳並推進組數。
+# 所有組先完成貓牌加成，再依 Combo 清單順序入帳並推進組數。
 func _check_order(result: Dictionary, ids: Array) -> void:
 	var events: Array = result.events
 	var scoring: Array = range(result.groups.size()).filter(func(i): return result.groups[i].scoring)
@@ -86,7 +82,7 @@ func _check_order(result: Dictionary, ids: Array) -> void:
 	for slot in reveals:
 		_check(events[slot].groups == scoring, "Reveal lists every scoring group in combo order")
 		_check(events.slice(0, slot).all(func(e): return e.kind in ["selection", "high"]), "Reveal follows selection and high cards")
-	var row_work: Array = range(events.size()).filter(func(i): return events[i].kind == "repeat" or (events[i].kind == "effect" and events[i].target == "group"))
+	var row_work: Array = range(events.size()).filter(func(i): return events[i].kind == "effect" and events[i].target == "group")
 	var award_slots: Array = range(events.size()).filter(func(i): return events[i].kind == "group_award")
 	if not row_work.is_empty() and not award_slots.is_empty():
 		_check(row_work.max() < award_slots.min(), "Every group finishes its cats before any award")
@@ -118,8 +114,8 @@ func _check_order(result: Dictionary, ids: Array) -> void:
 		_check(activations.all(func(a): return a == activations[0]), "Each group cat activates once for every matching group")
 
 func _test_shared_activation() -> void:
-	var board := {Vector2i(0, 0): Cards.id(8, 0), Vector2i(1, 0): Cards.id(8, 1),
-		Vector2i(0, 2): Cards.id(5, 0), Vector2i(1, 2): Cards.id(5, 1), Vector2i(2, 2): Cards.id(5, 2)}
+	var board := {Vector2i(0, 0): Card.new(8, 0), Vector2i(1, 0): Card.new(8, 1),
+		Vector2i(0, 2): Card.new(5, 0), Vector2i(1, 2): Card.new(5, 1), Vector2i(2, 2): Card.new(5, 2)}
 	var ids := ["compact", "consecutive"]
 	var result := Resolver.resolve(Scoring.evaluate(board, []), board, ids, {})
 	_replay(result)
@@ -131,57 +127,28 @@ func _test_shared_activation() -> void:
 	_check(consecutive[0].amount != consecutive[1].amount, "Each group keeps its own run bonus")
 	_check(consecutive.all(func(e): return e.activation < compact[0].activation), "Later equipped additions activate before earlier multiplications")
 
-func _verify_calculation(event: Dictionary, original: float) -> void:
-	_check(event.has("calculation"), "Repeat retains its independent calculation details")
-	if not event.has("calculation"):
-		return
-	var current: float = original
-	for step in event.calculation:
-		_check(is_equal_approx(step.before, current), "Extra pass starts from original score and follows effect order")
-		if step.kind == "effect":
-			current = current + step.amount if step.op == "add" else current * step.amount
-		_check(is_equal_approx(step.after, current), "Extra pass arithmetic matches its details")
-	_check(is_equal_approx(current, event.amount), "Repeat adds exactly one complete extra pass")
-
-func _test_copy_award() -> void:
-	var board := {Vector2i.ZERO: Cards.id(8, 0), Vector2i.RIGHT: Cards.id(8, 1)}
-	var raw := Scoring.evaluate(board, [])
-	for ids in [["matching", "copy", "combo"], ["compact", "matching", "copy"], ["matching", "compact", "copy"]]:
-		var result := Resolver.resolve(raw, board, ids, {})
-		_replay(result)
-		var single_ids: Array = ids.duplicate()
-		single_ids.erase("copy")
-		var single := Resolver.resolve(raw, board, single_ids, {})
-		_check(is_equal_approx(result.total, single.total * (1 + Catalog.CARDS.copy.value)), "Copy recalculates the full group in equipped order")
-		var awards: Array = result.events.filter(func(e): return e.kind == "group_award")
-		_check(awards.size() == 1, "Copy combines both passes into one award")
-		var combo_effects: Array = result.events.filter(func(e): return e.source == "combo")
-		_check(combo_effects.size() == (1 if ids.has("combo") else 0), "Settlement effects trigger once across copied passes")
-		var repeat_index: int = result.events.find(result.events.filter(func(e): return e.kind == "repeat")[0])
-		_check(result.events.slice(repeat_index + 1).all(func(e): return e.kind != "effect" or e.target != "group"), "Extra scoring keeps the existing group without restarting it")
-		for id in single_ids:
-			_check(result.events.filter(func(e): return e.source == id).size() == single.events.filter(func(e): return e.source == id).size(), "Copy presents other cats once")
-
+# Copy Cat 變成王牌貓時，最高分組兩次 x5，Combo 維持一組。
 func _test_copy_champion() -> void:
-	var ids := ["strays", "champion", "solo", "single_length", "copy"]
+	var ids := ["champion", "copy", "strays"]
+	var forms := Forms.assign(ids)
 	for ranks in [[4, 4, 5, 5], [8, 8], [3, 4, 5, 6, 7], [9, 9, 9, 4, 4]]:
 		var board := {}
 		for i in ranks.size():
-			board[Vector2i(i, 0)] = Cards.id(ranks[i], i % Rules.SUITS.size())
+			board[Vector2i(i, 0)] = Card.new(ranks[i], i % Rules.SUITS.size())
 		# A separated card also exercises the fractional strays multiplier.
-		board[Vector2i(0, 2)] = Cards.id(1, 0)
+		board[Vector2i(0, 2)] = Card.new(1, 0)
 		var raw := Scoring.evaluate(board, [])
-		var result := Resolver.resolve(raw, board, ids, {})
-		var single := Resolver.resolve(raw, board, ids.slice(0, -1), {})
+		var result := Resolver.resolve(raw, board, ids, {"forms": forms})
+		var single := Resolver.resolve(raw, board, ["champion", "strays"], {})
 		_replay(result)
-		_check(is_equal_approx(result.total, single.total * (1 + Catalog.CARDS.copy.value)), "Champion build copies the full score for different hands")
-		_check(result.combo == single.combo, "Extra pass preserves combo count")
-		var repeats: Array = result.events.filter(func(e): return e.kind == "repeat")
-		_check(repeats.size() == int(Catalog.CARDS.copy.value), "Copy emits one accumulation event per extra pass")
+		_check(is_equal_approx(result.total, single.total * Catalog.CARDS.champion.value), "Copied champion multiplies the kept group again")
+		_check(result.combo == 1, "Copied champion keeps a single combo")
+		var copied: Array = result.events.filter(func(e): return e.source == "copy")
+		_check(copied.size() == 1 and copied[0].card == "champion", "Copy Cat activates in its copied form")
 
 func _test_highest_tie() -> void:
-	var board := {Vector2i(0, 0): Cards.id(8, 0), Vector2i(1, 0): Cards.id(8, 1),
-		Vector2i(0, 2): Cards.id(8, 2), Vector2i(1, 2): Cards.id(8, 3)}
+	var board := {Vector2i(0, 0): Card.new(8, 0), Vector2i(1, 0): Card.new(8, 1),
+		Vector2i(0, 2): Card.new(8, 2), Vector2i(1, 2): Card.new(8, 3)}
 	var result := Resolver.resolve(Scoring.evaluate(board, []), board, ["reserve"], {"hand_count": Rules.HAND_LIMIT})
 	var effects: Array = result.events.filter(func(e): return e.source == "reserve")
 	_check(effects.size() == 1 and effects[0].group == 0, "Highest-score tie selects first group once")

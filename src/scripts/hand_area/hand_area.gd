@@ -54,17 +54,17 @@ func show_cards(cards: Array) -> void:
 	card_count = cards.size()
 	_update_layout()
 
-func get_selected_ids() -> Array:
+func get_selected_cards() -> Array:
 	return _selected.duplicate()
 
 func card_destination(index: int) -> Transform2D:
 	return _cards.get_global_transform_with_canvas() * Transform2D(0.0, _slot_position(index))
 
-# 出牌或棄牌的牌離手時呼叫，order 為更新後的手牌 ID；留下的牌由最靠近空位的一張開始依序補位。
+# 出牌或棄牌的牌離手時呼叫，order 為更新後的手牌；留下的牌由最靠近空位的一張開始依序補位。
 func close_gaps(order: Array) -> void:
 	_shift(order, Config.SHIFT_INTERVAL, Config.SHIFT_DURATION)
 
-# 撤銷出牌的牌飛回時呼叫，order 為還原後的手牌 ID；讓位的牌同時移動，在 duration 內讓出槽位。
+# 撤銷出牌的牌飛回時呼叫，order 為還原後的手牌；讓位的牌同時移動，在 duration 內讓出槽位。
 func make_room(order: Array, duration: float) -> void:
 	_shift(order, 0.0, duration)
 
@@ -73,8 +73,8 @@ func _shift(order: Array, interval: float, duration: float) -> void:
 	var current: Array = []
 	for card in _cards.get_children():
 		if card.visible:
-			current.append(card.card_id)
-			if not order.has(card.card_id):
+			current.append(card.card)
+			if not order.has(card.card):
 				_stop_slide(card)
 	var moves := Shift.plan(current, order, interval)
 	for move in moves:
@@ -103,10 +103,10 @@ func set_selection_enabled(enabled: bool) -> void:
 func select_card(card: Control) -> void:
 	if not _selection_enabled or card.get_parent() != _cards:
 		return
-	if _selected.has(card.card_id):
-		_selected.erase(card.card_id)
+	if _selected.has(card.card):
+		_selected.erase(card.card)
 	else:
-		_selected.append(card.card_id)
+		_selected.append(card.card)
 	_update_layout()
 	selection_changed.emit()
 
@@ -131,7 +131,7 @@ func _update_layout() -> void:
 		if not _slides.has(card):
 			card.position.x = _slot_position(index).x
 		if not Engine.is_editor_hint():
-			card.selected = _selected.has(card.card_id)
+			card.selected = _selected.has(card.card)
 			card.position.y = _slot_y[index] - (Config.SELECTED_OFFSET if card.selected else 0.0)
 			card.selection_enabled = _selection_enabled and card.visible
 	var hand_width := _hand_width()

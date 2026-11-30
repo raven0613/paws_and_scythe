@@ -9,6 +9,7 @@ const Feedback = preload("res://src/configs/cat_cards/cat_feedback_config.gd")
 const Trade = preload("res://src/configs/cat_cards/cat_trade_config.gd")
 const Layout = preload("res://src/service/cat_card_area/cat_card_layout.gd")
 const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
+const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
 const ActionMenu = preload("res://src/scripts/ui/action_menu.gd")
 const DragConfig = preload("res://src/configs/cat_card_area/cat_drag_config.gd")
@@ -47,9 +48,13 @@ func show_loadout(ids: Array, state: Dictionary) -> void:
 	_follow_ids(ids)
 	_ids = ids.duplicate()
 	card_count = ids.size()
-	var potency := Modifiers.potency(ids)
+	var forms: Dictionary = state.get("forms", {})
+	var potency := Modifiers.potency(ids, forms)
+	var upcoming := Forms.assign(ids)
 	for index in ids.size():
-		_cards.get_child(index).configure(ids[index], state, potency[ids[index]])
+		var id: String = ids[index]
+		var next: String = "" if forms.has(id) else upcoming.get(id, "")
+		_cards.get_child(index).configure(id, state, potency[id], next)
 	HoverInfo.refresh()
 
 func set_interaction_enabled(enabled: bool) -> void:

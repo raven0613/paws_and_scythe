@@ -1,15 +1,22 @@
 extends RefCounted
 
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
+const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
 var ids: Array = []
+# Copy Cat 本關變成的對象，每關開始時依當下順序決定，關卡結束後清空。
+var forms: Dictionary = {}
 var settlements := 0
 var operations := 0
+# 本關開始時整局已確認的操作數，供 Copy Cat 從零計算本關操作。
+var level_start := 0
 
 func select(selected: Array) -> bool:
 	if not Catalog.valid_selection(selected):
 		return false
 	operations = 0
+	level_start = 0
 	ids = selected.duplicate()
+	forms = {}
 	settlements = 0
 	return true
 
@@ -27,6 +34,7 @@ func remove(id: String) -> bool:
 	if not ids.has(id):
 		return false
 	ids.erase(id)
+	forms.erase(id)
 	return true
 
 func can_reorder(ordered: Array) -> bool:
@@ -44,6 +52,11 @@ func reorder(ordered: Array) -> bool:
 
 func begin_level() -> void:
 	settlements = 0
+	level_start = operations
+	forms = Forms.assign(ids)
+
+func finish_level() -> void:
+	forms = {}
 
 func commit(confirmed_operations: int = 0) -> void:
 	settlements += 1

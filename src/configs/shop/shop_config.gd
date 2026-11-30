@@ -14,7 +14,7 @@ const RARITY_WEIGHTS = {"R": 70, "SR": 25, "SSR": 5}
 # 抽中的類別沒有可上架的品項時該格留空，各類別的出現率因此只取決於自己的權重。
 const ITEM_WEIGHTS = {"convert": 70, "treat": 30}
 # 道具賣價依類別，買價依每個品項各自設定。
-const ITEM_SELL_PRICES = {"treat": 1}
+const ITEM_SELL_PRICES = {"treat": 1, "convert": 1}
 # 貓牌賣價依稀有度；買價依每張貓牌各自設定。
 const SELL_PRICES = {"R": 2, "SR": 4, "SSR": 6}
 const CAT_PRICES = {
@@ -23,7 +23,7 @@ const CAT_PRICES = {
 	"crossing": 6,
 	"combo": 6,
 	"solo": 8,
-	"copy": 8,
+	"copy": 13,
 	"pairs": 6,
 	"variety": 5,
 	"alternating": 6,
@@ -49,4 +49,9 @@ const CAT_PRICES = {
 	"quads": 5,
 	"consecutive": 5,
 	"bunk": 13,
+	"two_pairs": 5,
+	"trips": 5,
+	"straight_flushes": 5,
+	"chain": 6,
+	"snowball": 8,
 }

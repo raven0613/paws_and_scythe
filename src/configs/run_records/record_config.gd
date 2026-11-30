@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 5
 const INLINE_JSON_WIDTH = 135
 const DIRECTORY = "user://run_records"
 const EXPORT_LABEL = "匯出本場 JSON"
@@ -10,6 +10,7 @@ const RULE_SCRIPTS = {
 	"cats": preload("res://src/configs/cat_cards/cat_catalog.gd"),
 	"shop": preload("res://src/configs/shop/shop_config.gd"),
 	"treats": preload("res://src/configs/treats/treat_catalog.gd"),
+	"converts": preload("res://src/configs/convert_cards/convert_catalog.gd"),
 	"reward": preload("res://src/configs/level_reward/reward_config.gd"),
 }
 

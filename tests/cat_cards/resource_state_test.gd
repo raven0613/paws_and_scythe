@@ -3,7 +3,7 @@ extends SceneTree
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 const Effects = preload("res://src/service/cat_cards/effect_rules.gd")
 var failures := 0
 
@@ -98,7 +98,7 @@ func _test_current_amounts() -> void:
 		"frugal": Rules.DISCARDS * Catalog.CARDS.frugal.value,
 	}
 	_check_current_amounts(game, expected)
-	game.board = {Vector2i.ZERO: Cards.id(8, 0), Vector2i.RIGHT: Cards.id(8, 1)}
+	game.board = {Vector2i.ZERO: Card.new(8, 0), Vector2i.RIGHT: Card.new(8, 1)}
 	game.played = game.board.values()
 	game.score = game.target() + Rules.SWAP_COSTS[0] + Rules.DIG_COST
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
@@ -137,8 +137,8 @@ func _check_current_amounts(game: RefCounted, expected: Dictionary) -> void:
 func _fill_board(game: RefCounted, count: int) -> void:
 	game.board.clear()
 	for i in count:
-		game.board[Vector2i(i, 0)] = i
-	game.played = [count - 1]
+		game.board[Vector2i(i, 0)] = game.deck.cards[i]
+	game.played = [game.deck.cards[count - 1]]
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:

@@ -2,7 +2,7 @@ extends SceneTree
 
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 var failures := 0
 
 func _init() -> void:
@@ -11,6 +11,7 @@ func _init() -> void:
 	_test_contiguous_sets()
 	_test_display_order()
 	_test_high_cards()
+	_test_card_bonus()
 	_check(Scoring.combo_multiplier(0) == Scoring.combo_multiplier(1), "Zero and one combo share the base multiplier")
 	var pair := _line([7, 7])
 	var result := Scoring.evaluate(pair, pair.values())
@@ -29,25 +30,26 @@ func _init() -> void:
 	_check(_score([4, 4, 8, 8]).base == _expected("two_pair", [4, 4, 8, 8]), "Two pair")
 	_check(_score([4, 4, 4, 8, 8]).base == _expected("full_house", [4, 4, 4, 8, 8]), "Full house")
 	_check(_score([4, 4, 4, 4]).base == _expected("four", [4, 4, 4, 4]), "Four of a kind")
+	_test_long_fours()
 	var extended := _score([1, 2, 3, 4, 5, 6, 6, 6])
 	var expected := _expected("straight", [1, 2, 3, 4, 5, 6]) + _expected("pair", [6, 6])
 	_check(extended.base == expected, "Longest straight leaves a separate pair")
 	_check(_score([1, 2, 2, 3, 4, 5, 6]).base == _expected("straight", [2, 3, 4, 5, 6]), "Search finds straight past duplicate prefix")
 	var flush := {}
 	for i in range(Config.EXTENDED_MIN):
-		flush[Vector2i(i, 0)] = Cards.id(i + 1, 0)
+		flush[Vector2i(i, 0)] = Card.new(i + 1, 0)
 	_check(Scoring.evaluate(flush, []).base == Config.HAND_BONUSES.straight_flush + _card_points(flush.values()), "Straight flush outranks flush")
-	flush[Vector2i(Config.EXTENDED_MIN, 0)] = Cards.id(Config.EXTENDED_MIN + 1, 0)
+	flush[Vector2i(Config.EXTENDED_MIN, 0)] = Card.new(Config.EXTENDED_MIN + 1, 0)
 	_check(Scoring.evaluate(flush, []).base == Config.HAND_BONUSES.straight_flush * (1 + Config.LENGTH_BONUS) + _card_points(flush.values()), "Long straight flush")
 	flush.clear()
 	var flush_ranks := [1, 3, 5, 7, 9, 11]
 	for i in flush_ranks.size():
-		flush[Vector2i(i, 0)] = Cards.id(flush_ranks[i], 0)
+		flush[Vector2i(i, 0)] = Card.new(flush_ranks[i], 0)
 	_check(Scoring.evaluate(flush, []).base == Config.HAND_BONUSES.flush * (1 + Config.LENGTH_BONUS) + _card_points(flush.values()), "Extended flush uses length bonus")
 	flush.erase(Vector2i(flush_ranks.size() - 1, 0))
 	_check(Scoring.evaluate(flush, []).base == Config.HAND_BONUSES.flush + _card_points(flush.values()), "Nonconsecutive flush")
 	var cross := _line([7, 7, 7])
-	cross[Vector2i(1, -1)] = Cards.id(7, 3)
+	cross[Vector2i(1, -1)] = Card.new(7, 3)
 	result = Scoring.evaluate(cross, cross.values())
 	_check(result.combo == 2 and result.base == _expected("three", [7, 7, 7]) + _expected("pair", [7, 7]), "Crossing directions share cards and count both groups")
 	_check(result.total == result.base * (1 + Config.COMBO_STEP), "Multiplier uses group count")
@@ -59,18 +61,18 @@ func _init() -> void:
 		reversed[cell] = cross[cell]
 	_check(Scoring.evaluate(reversed, []) == Scoring.evaluate(cross, []), "Coordinate ordering makes evaluation deterministic")
 	var with_high := cross.duplicate()
-	var high_card := Cards.id(2, 0)
+	var high_card := Card.new(2, 0)
 	with_high[Vector2i(5, 5)] = high_card
 	var mixed := Scoring.evaluate(with_high, [high_card])
 	_check(mixed.high == _rank_points([2]) and mixed.combo == result.combo, "High cards add points without adding combos")
 	_check(mixed.total == (result.base + _rank_points([2])) * result.multiplier, "High-card points receive the final combo multiplier")
 	_check(Scoring.evaluate(with_high, []).total == result.total, "Existing lone cards do not receive another fallback")
 	var disjoint := _line([7, 7])
-	disjoint[Vector2i(4, 0)] = Cards.id(9, 0)
-	disjoint[Vector2i(5, 0)] = Cards.id(9, 1)
+	disjoint[Vector2i(4, 0)] = Card.new(9, 0)
+	disjoint[Vector2i(5, 0)] = Card.new(9, 1)
 	_check(Scoring.evaluate(disjoint, []).combo == 2, "Islands score independently")
-	disjoint[Vector2i(8, 0)] = Cards.id(11, 0)
-	disjoint[Vector2i(9, 0)] = Cards.id(11, 1)
+	disjoint[Vector2i(8, 0)] = Card.new(11, 0)
+	disjoint[Vector2i(9, 0)] = Card.new(11, 1)
 	var triple := Scoring.evaluate(disjoint, [])
 	_check(triple.combo == 3 and triple.multiplier == 1 + 2 * Config.COMBO_STEP, "Three combos apply two multiplier steps")
 	_check(triple.multiplier == Scoring.combo_multiplier(triple.combo), "Three-combo display multiplier matches settlement")
@@ -82,15 +84,15 @@ func _line(ranks: Array, same_suit := false) -> Dictionary:
 	var next_suit := {}
 	for i in ranks.size():
 		var suit_index: int = next_suit.get(ranks[i], i % Config.SUITS.size())
-		board[Vector2i(i, 0)] = Cards.id(ranks[i], 0 if same_suit else suit_index)
+		board[Vector2i(i, 0)] = Card.new(ranks[i], 0 if same_suit else suit_index)
 		next_suit[ranks[i]] = (suit_index + 1) % Config.SUITS.size()
 	return board
 
 # 高牌保底逐張列出格子與點數，依上排左至右的閱讀順序排列，點數總和等於高牌保底分。
 func _test_high_cards() -> void:
 	var board := {
-		Vector2i(3, 1): Cards.id(9, 0), Vector2i(0, 1): Cards.id(13, 1),
-		Vector2i(2, 0): Cards.id(1, 2), Vector2i(5, 0): Cards.id(4, 3), Vector2i(7, 1): Cards.id(6, 0),
+		Vector2i(3, 1): Card.new(9, 0), Vector2i(0, 1): Card.new(13, 1),
+		Vector2i(2, 0): Card.new(1, 2), Vector2i(5, 0): Card.new(4, 3), Vector2i(7, 1): Card.new(6, 0),
 	}
 	var new_cards: Array = [board[Vector2i(3, 1)], board[Vector2i(0, 1)], board[Vector2i(2, 0)], board[Vector2i(5, 0)]]
 	var result := Scoring.evaluate(board, new_cards)
@@ -135,14 +137,14 @@ func _test_display_order() -> void:
 	board.erase(Vector2i(2, 0))
 	var result := Scoring.evaluate(board, [])
 	_check(result.groups[0].score > result.groups[1].score and result.groups[0].cells[0] == Vector2i(3, 0), "Higher original score comes first regardless of position")
-	var ties := {Vector2i(2, 2): Cards.id(8, 0), Vector2i(2, 3): Cards.id(8, 1),
-		Vector2i(0, 2): Cards.id(8, 2), Vector2i(0, 3): Cards.id(8, 3), Vector2i(4, 5): Cards.id(8, 0), Vector2i(5, 5): Cards.id(8, 1)}
+	var ties := {Vector2i(2, 2): Card.new(8, 0), Vector2i(2, 3): Card.new(8, 1),
+		Vector2i(0, 2): Card.new(8, 2), Vector2i(0, 3): Card.new(8, 3), Vector2i(4, 5): Card.new(8, 0), Vector2i(5, 5): Card.new(8, 1)}
 	var tied := Scoring.evaluate(ties, [])
 	var starts: Array = tied.groups.map(func(group): return group.cells[0])
 	_check(starts == [Vector2i(4, 5), Vector2i(0, 2), Vector2i(2, 2)], "Equal scores list horizontal groups first, then by first cell")
 	var extended := ties.duplicate()
-	extended[Vector2i(2, 1)] = Cards.id(3, 2)
-	extended[Vector2i(2, 4)] = Cards.id(12, 2)
+	extended[Vector2i(2, 1)] = Card.new(3, 2)
+	extended[Vector2i(2, 4)] = Card.new(12, 2)
 	var after: Array = Scoring.evaluate(extended, []).groups.map(func(group): return group.cells)
 	_check(after == tied.groups.map(func(group): return group.cells), "Unrelated cards joining a line keep the list order")
 
@@ -194,23 +196,36 @@ func _test_cyclic_straights() -> void:
 		for start in Config.RANKS.size():
 			var cards: Array = []
 			for offset in length:
-				cards.append(Cards.id((start + offset) % Config.RANKS.size() + 1, 0))
+				cards.append(Card.new((start + offset) % Config.RANKS.size() + 1, 0))
 			cards.reverse()
 			var candidates := Patterns.candidates(cards)
 			var expected: float = Config.HAND_BONUSES.straight_flush * (1 + (length - Config.EXTENDED_MIN) * Config.LENGTH_BONUS) + _card_points(cards)
 			_check(candidates.any(func(group): return group.kind == "straight_flush" and group.score == expected), "Every cyclic starting rank and supported length scores")
-	var duplicate: Array = [Cards.id(12, 0), Cards.id(13, 0), Cards.id(1, 0), Cards.id(1, 1), Cards.id(2, 0)]
+	var duplicate: Array = [Card.new(12, 0), Card.new(13, 0), Card.new(1, 0), Card.new(1, 1), Card.new(2, 0)]
 	_check(not Patterns.candidates(duplicate).any(func(group): return group.kind == "straight"), "Repeated ranks cannot complete a cyclic straight")
 
 func _test_card_points() -> void:
 	for rank_index in Config.RANKS.size():
 		for suit_index in Config.SUITS.size():
-			var card := Cards.id(rank_index + 1, suit_index)
+			var card := Card.new(rank_index + 1, suit_index)
 			var board := {Vector2i.ZERO: card}
 			var result := Scoring.evaluate(board, [card])
 			_check(result.high == Config.RANK_POINTS[rank_index], "Every rank and suit uses configured fallback points")
 			_check(result.base == 0 and result.combo == 0 and result.total == result.high, "Lone cards receive points without a hand bonus or combo")
 			_check(Scoring.evaluate(board, []).total == 0, "Existing unused cards receive no fallback")
+
+# 永久加分隨牌加到所在的每一組牌型與高牌保底分，交叉牌在兩個方向各算一次。
+func _test_card_bonus() -> void:
+	var cross := _line([7, 7, 7])
+	var shared: Card = cross[Vector2i(1, 0)]
+	cross[Vector2i(1, -1)] = Card.new(7, 3)
+	var plain := Scoring.evaluate(cross, [])
+	shared.bonus = 5
+	var boosted := Scoring.evaluate(cross, [])
+	_check(boosted.base == plain.base + 2 * shared.bonus, "A crossing card adds its bonus to both groups")
+	var lone := Card.new(9, 0)
+	lone.bonus = 5
+	_check(Scoring.evaluate({Vector2i.ZERO: lone}, [lone]).high == lone.points() + lone.bonus, "High cards include the bonus")
 
 func _rank_points(ranks: Array) -> int:
 	var total := 0
@@ -221,11 +236,24 @@ func _rank_points(ranks: Array) -> int:
 func _card_points(cards: Array) -> int:
 	var total := 0
 	for card in cards:
-		total += Config.RANK_POINTS[Cards.rank(card) - 1]
+		total += Config.RANK_POINTS[card.rank - 1]
 	return total
 
 func _expected(kind: String, ranks: Array) -> float:
 	var bonus: float = Config.HAND_BONUSES[kind]
 	if kind in ["straight", "flush", "straight_flush"]:
 		bonus *= 1 + (ranks.size() - Config.EXTENDED_MIN) * Config.LENGTH_BONUS
+	elif kind == "four":
+		bonus *= 1 + (ranks.size() - Config.FOUR_SIZE) * Config.FOUR_LENGTH_BONUS
 	return bonus + _rank_points(ranks)
+
+# 標準牌庫每個點數只有四張；測試盤面另外建立同點數的牌，模擬五張以上的同點數連排。
+func _test_long_fours() -> void:
+	for length in range(Config.FOUR_SIZE, Config.FOUR_SIZE + 3):
+		var ranks: Array = []
+		ranks.resize(length)
+		ranks.fill(9)
+		var result := _score(ranks)
+		_check(result.combo == 1 and result.groups[0].kind == "four" and result.groups[0].cells.size() == length, "Equal ranks form one four across the whole run")
+		_check(result.base == _expected("four", ranks), "Each card past four adds the configured four bonus")
+	_check(_score([9, 9, 9, 9, 9, 2]).groups[0].cells.size() == Config.FOUR_SIZE + 1, "A long four stops at the first different rank")

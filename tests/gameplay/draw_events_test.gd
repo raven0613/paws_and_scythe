@@ -11,7 +11,7 @@ func _init() -> void:
 	_check(game.last_draw.size() == Config.HAND_LIMIT, "Opening draw records every dealt card")
 	_check_draw(game)
 	for index in game.last_draw.size():
-		_check(game.last_draw[index].remaining == Config.DECK_SIZE - index - 1, "Draw events record actual remaining deck count")
+		_check(game.last_draw[index].remaining == game.deck.cards.size() - index - 1, "Draw events record actual remaining deck count")
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
 	game.score = Config.SWAP_COSTS[0] + Config.DIG_COST
@@ -34,14 +34,14 @@ func _init() -> void:
 	_check(game.last_draw.size() == Config.HAND_LIMIT, "Next level records a fresh opening deal")
 	game.start(Config.TEST_SEED)
 	_check(game.money == Config.STARTING_MONEY, "Restart resets money")
-	# 抽牌堆耗盡時，棄掉的牌會成為唯一補抽來源；ID 相同仍是一次實際抽牌。
+	# 抽牌堆耗盡時，棄掉的牌會成為唯一補抽來源；抽回同一張牌仍是一次實際抽牌。
 	var cell := 0
 	while not game.deck.draw_pile.is_empty():
 		game.board[Vector2i(cell, 0)] = game.deck.draw_pile.pop_back()
 		cell += 1
-	var discarded: int = game.hand[0]
+	var discarded: RefCounted = game.hand[0]
 	game.discard([discarded])
-	_check(game.last_draw.size() == 1 and game.last_draw[0].card == discarded, "Recycled same-ID draws still produce an event")
+	_check(game.last_draw.size() == 1 and game.last_draw[0].card == discarded, "Recycling the same card still produces an event")
 	_check(game.last_draw[0].remaining == 0, "Recycling reports remaining draw pile")
 	_check_draw(game)
 	print("Money and draw event tests: %d failures" % failures)

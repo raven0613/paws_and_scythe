@@ -148,7 +148,7 @@ func _fill_items(game: RefCounted) -> void:
 		if game.shop.item_offers[index].is_empty():
 			_item_box.slots[index].show_empty()
 		else:
-			_item_box.slots[index].show_offer()
+			_item_box.slots[index].show_offer(game.shop.item_offers[index])
 
 # 飛行以 Cubic In Out 沿高於兩端中點 FLIGHT_ARC 的弧線前進，途中旋轉一圈並從抬起尺寸縮回。
 func _fly(progress: float, flyer: Control, start: Vector2, end: Vector2) -> void:

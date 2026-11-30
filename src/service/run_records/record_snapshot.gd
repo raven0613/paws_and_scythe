@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 
 static func capture(game: RefCounted, phase: String) -> Dictionary:
 	var board: Array = []
@@ -23,9 +24,10 @@ static func capture(game: RefCounted, phase: String) -> Dictionary:
 		"turns_left": game.turns_left, "discards_left": game.discards_left,
 		"swaps_used": game.swaps_used, "digs_used": game.digs_used,
 		"board_limit": game.board_limit(), "hand_limit": game.hand_limit,
-		"extended_min": Modifiers.extended_min(game.cats.ids),
+		"extended_min": Modifiers.extended_min(game.cats.ids, game.cats.forms),
 		"cats": game.cats.ids, "cat_state": game.cat_state(), "board": board,
 		"hand": game.hand, "played": game.played, "history": game.history,
+		"deck": game.deck.cards.map(func(card: Card): return card.record()),
 		"draw_pile_count": game.deck.draw_pile.size(), "discard_pile": game.deck.discard_pile,
 		"deck_rng_state": str(game.deck.rng.state),
 		"shop_rng_state": str(game.shop.rng.state), "offers": offers, "item_offers": item_offers,
@@ -35,8 +37,10 @@ static func capture(game: RefCounted, phase: String) -> Dictionary:
 		"reward": game.reward,
 	})
 
-# Copy into JSON-native values; coordinates remain numeric pairs.
+# Copy into JSON-native values; coordinates remain numeric pairs and cards become their run-wide IDs.
 static func json_value(value: Variant) -> Variant:
+	if value is Card:
+		return value.id
 	if value is Dictionary:
 		var result := {}
 		for key in value:

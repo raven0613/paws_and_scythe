@@ -15,6 +15,8 @@ const Shake = preload("res://src/service/motion/shake_motion.gd")
 		_refresh_palette()
 
 var money := 0
+var _deck_count := Rules.DECK_SIZE
+var _deck_total := Rules.DECK_SIZE
 var _money_tween: Tween
 var _icon_tween: Tween
 var _board_full := false
@@ -27,6 +29,10 @@ func _ready() -> void:
 		set_deck_count(Rules.DECK_SIZE)
 		set_money(Rules.STARTING_MONEY)
 		set_board_count(0, Rules.BOARD_LIMIT)
+		return
+	for source in [$deck_icon, $deck_count]:
+		source.mouse_filter = Control.MOUSE_FILTER_PASS
+		HoverInfo.bind_source(source, _deck_hover)
 
 func _refresh_palette() -> void:
 	if not is_node_ready():
@@ -42,7 +48,15 @@ func _refresh_palette() -> void:
 		label.add_theme_font_size_override("font_size", Config.FONT_SIZE)
 
 func set_deck_count(value: int) -> void:
+	_deck_count = value
 	$deck_count.text = str(value)
+
+# 整副牌的張數隨永久刪除減少，顯示在牌庫的 Hover。
+func set_deck_total(value: int) -> void:
+	_deck_total = value
+
+func _deck_hover() -> Array:
+	return [Config.DECK_HOVER_TITLE, Config.DECK_HOVER_TEXT % [_deck_total, Rules.DECK_FLOOR, _deck_count]]
 
 # 達到容量上限時彈跳一次並開始呼吸閃爍，低於上限時回到原色。
 func set_board_count(count: int, limit: int) -> void:

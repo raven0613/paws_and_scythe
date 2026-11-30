@@ -7,7 +7,7 @@ signal drag_requested(card: Control, pointer: Vector2)
 const Config = preload("res://src/configs/playing_card/playing_card_config.gd")
 const DragConfig = preload("res://src/configs/hand_area/card_drag_config.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 const CardTilt = preload("res://src/scripts/motion/card_tilt.gd")
 
 @export var selection_enabled: bool = false:
@@ -19,11 +19,16 @@ const CardTilt = preload("res://src/scripts/motion/card_tilt.gd")
 		if _marks:
 			_marks.queue_redraw()
 
-var card_id := -1
+var card: Card
 var description_text := ""
 var selected := false
 var mark_colors: Array = []
 var target_selected := false
+# 選牌模式中不能作用的牌變暗。
+var dimmed := false:
+	set(value):
+		dimmed = value
+		$visual.modulate = Config.DIM_COLOR if value else Color.WHITE
 # 可拖曳的手牌按住移動超過 START_DISTANCE 時送出 drag_requested。
 var draggable := false
 var _pressing := false
@@ -44,17 +49,24 @@ func _ready() -> void:
 		_tilt = CardTilt.new($visual, size)
 		HoverInfo.bind_source(self, _hover_content)
 
+# 有永久加分時列在操作說明前。
 func _hover_content() -> Array:
-	return [Cards.caption(card_id), description_text] if card_id >= 0 else ["", ""]
+	if card == null:
+		return ["", ""]
+	var lines: Array[String] = []
+	if card.bonus != 0:
+		lines.append(Config.BONUS_TEXT % card.bonus)
+	if not description_text.is_empty():
+		lines.append(description_text)
+	return [card.caption(), "\n".join(lines)]
 
-func set_card(value: int) -> void:
-	card_id = value
-	var suit := Cards.suit(value)
-	$visual/face.modulate = Rules.SUIT_COLORS[suit]
-	$visual/face/big.animation = Rules.SUITS[suit]
+func set_card(value: Card) -> void:
+	card = value
+	$visual/face.modulate = Rules.SUIT_COLORS[card.suit]
+	$visual/face/big.animation = Rules.SUITS[card.suit]
 	for corner in [$visual/face/top_left, $visual/face/bottom_right]:
-		corner.get_node("rank").text = Rules.RANKS[Cards.rank(value) - 1]
-		corner.get_node("small").animation = Rules.SUITS[suit]
+		corner.get_node("rank").text = Rules.RANKS[card.rank - 1]
+		corner.get_node("small").animation = Rules.SUITS[card.suit]
 	description_text = ""
 
 func set_marks(colors: Array, target: bool = false) -> void:

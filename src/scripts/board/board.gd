@@ -2,6 +2,8 @@
 extends Control
 
 signal placement_requested(cell: Vector2i)
+# 點按盤面上沒有卡牌與待放格的位置。
+signal background_tapped
 
 const Config = preload("res://src/configs/board/board_config.gd")
 const Rules = preload("res://src/service/board/board_rules.gd")
@@ -166,6 +168,8 @@ func tap_at(point: Vector2) -> void:
 		if not placement.disabled and ViewArea.contains_point(placement, point):
 			_on_placement_requested(placement.cell)
 			return
+	if not has_card_at(point):
+		background_tapped.emit()
 
 func _refresh_placements() -> void:
 	var cells := Rules.get_placements(get_occupied_cells())

@@ -26,22 +26,12 @@ static func _settlement(event: Dictionary) -> String:
 		var value: Variant = event.detail.result[key]
 		var encoded: String
 		match key:
-			"groups": encoded = _rows(value)
-			"events": encoded = _effects(value)
+			"groups", "events": encoded = _rows(value)
 			_: encoded = _inline(value)
 		result_fields.append(_field(key, encoded))
 	var result := _block("{", result_fields, "}")
 	var detail := _with_block(event.detail, "result", result)
 	return _with_block(event, "detail", detail)
-
-static func _effects(effects: Array) -> String:
-	var rows := PackedStringArray()
-	for effect in effects:
-		if effect.has("calculation"):
-			rows.append(_with_block(effect, "calculation", _effects(effect.calculation)))
-		else:
-			rows.append(_inline(effect))
-	return _block("[", rows, "]")
 
 static func _with_block(data: Dictionary, field: String, encoded: String) -> String:
 	var fields := PackedStringArray()

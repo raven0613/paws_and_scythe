@@ -8,6 +8,7 @@ var _camera: Node
 var _touch := Touch.new()
 var _drag_button := MOUSE_BUTTON_NONE
 var _last_pointer := Vector2.ZERO
+var _press_point := Vector2.ZERO
 var _owns_emulated_mouse := false
 
 func setup(board: Control, camera: Node) -> void:
@@ -49,8 +50,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _handle_mouse_button(event: InputEventMouseButton) -> void:
+	# 左鍵在背景按下後未移動超過點按距離就放開，視為點按空白處。
 	if not event.pressed:
 		if event.button_index == _drag_button:
+			if _drag_button == MOUSE_BUTTON_LEFT and event.position.distance_to(_press_point) <= Config.TAP_DISTANCE:
+				_board.background_tapped.emit()
 			_drag_button = MOUSE_BUTTON_NONE
 		return
 	if not _board.allows_camera_at(event.position):
@@ -64,6 +68,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		if _board.has_card_at(event.position) or _board.has_active_placement_at(event.position):
 			return
 		_drag_button = event.button_index
+		_press_point = event.position
 		_last_pointer = _local(event.position)
 		_camera.stop_motion()
 		get_viewport().set_input_as_handled()

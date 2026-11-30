@@ -3,7 +3,7 @@ extends RefCounted
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Probe = preload("res://src/configs/gameplay/balance_probe_config.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
-const Cards = preload("res://src/service/gameplay/cards.gd")
+const Card = preload("res://src/service/gameplay/card.gd")
 const BoardRules = preload("res://src/service/board/board_rules.gd")
 
 # 探針玩家：每次結算先棄掉沒有同點數的手牌，再依 PLAYS_BY_TURN 逐張放在含貓牌加成的即時最高分落點。
@@ -34,7 +34,7 @@ static func _place_best(game: RefCounted) -> void:
 	cells.assign(game.board.keys())
 	var placements := BoardRules.get_placements(cells)
 	var best := -INF
-	var best_card := -1
+	var best_card: Card = null
 	var best_cell := Vector2i.ZERO
 	var hand: Array = game.hand.duplicate()
 	for card in hand:
@@ -50,7 +50,7 @@ static func _place_best(game: RefCounted) -> void:
 				best_cell = cell
 		game.played.erase(card)
 		game.hand = hand.duplicate()
-	if best_card >= 0:
+	if best_card != null:
 		game.place(best_card, best_cell)
 
 static func _discard_unmatched(game: RefCounted) -> void:
@@ -58,7 +58,7 @@ static func _discard_unmatched(game: RefCounted) -> void:
 	for card in game.hand:
 		var matches := 0
 		for other in game.hand + game.board.values():
-			if other != card and Cards.rank(card) == Cards.rank(other):
+			if other != card and card.rank == other.rank:
 				matches += 1
 		if matches == 0 and discard.size() < Rules.MAX_DISCARD:
 			discard.append(card)

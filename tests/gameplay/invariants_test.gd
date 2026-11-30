@@ -42,7 +42,7 @@ func _init() -> void:
 			var unique := {}
 			for card in all:
 				unique[card] = true
-			_check(all.size() == Config.DECK_SIZE and unique.size() == Config.DECK_SIZE, "Card conservation under mixed actions")
+			_check(all.size() == game.deck.cards.size() and unique.size() == game.deck.cards.size(), "Card conservation under mixed actions")
 			_check(game.score >= 0 and game.swaps_left() >= 0 and game.digs_left() >= 0, "Score stays nonnegative and quotas remain valid")
 			_check(game.hand.size() <= game.hand_limit and game.played.size() <= Config.MAX_PLAYS, "Hand and play limits")
 	print("Mixed action invariants: %d seeds, %d failures" % [Config.TEST_SAMPLES, failures])

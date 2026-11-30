@@ -7,6 +7,8 @@ const SUIT_COLORS = [Color("203047"), Color("b7384c"), Color("b7384c"), Color("2
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const RANK_POINTS = [14, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 const DECK_SIZE = 52
+# 牌庫整局保留；永久刪除後至少保留 DECK_FLOOR 張，等於標準場上容量加開局手牌上限。
+const DECK_FLOOR = 26
 const STARTING_MONEY = 5
 const HAND_LIMIT = 6
 const MAX_HAND_LIMIT = 10
@@ -22,6 +24,9 @@ const ITEM_LIMIT = 2
 const COMBO_STEP = 0.5
 const LENGTH_BONUS = 0.5
 const EXTENDED_MIN = 5
+# 同點數連排達 FOUR_SIZE 張成立四條；更長的四條每多一張，達成分數增加 FOUR_LENGTH_BONUS。
+const FOUR_SIZE = 4
+const FOUR_LENGTH_BONUS = 1.0
 const HAND_BONUSES = {
 	"pair": 15, "two_pair": 40, "three": 60,
 	"straight": 100, "flush": 100, "full_house": 160, "four": 240, "straight_flush": 450,

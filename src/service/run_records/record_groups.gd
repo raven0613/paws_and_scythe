@@ -8,7 +8,7 @@ func encode(groups: Array, board: Dictionary) -> void:
 	for group in groups:
 		var cards := []
 		for cell in group.cells:
-			cards.append(board[Vector2i(cell[0], cell[1])])
+			cards.append(board[Vector2i(cell[0], cell[1])].id)
 		var identity := [group.kind, group.direction, group.cells, cards]
 		var key := JSON.stringify(identity)
 		if not _ids.has(key):

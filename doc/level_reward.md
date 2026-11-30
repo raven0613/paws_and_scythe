@@ -32,7 +32,7 @@ Lv 1～20 達到目標分數時，核心依過關當下的狀態計算過關獎�
 | `service/gameplay/run_state.gd`         | 過關時計算並入帳，`reward` 保存本關明細，進入下一關時清空。 |
 | `scripts/level_reward/level_reward.gd`  | 面板演出、加速播放與進入商店。                             |
 | `scripts/level_reward/reward_row.gd`    | 明細列的滑入與金額彈出。                                   |
-| `scripts/money/coin_flight.gd`          | 金幣噴出、翻面飛行與落點光環，與貓牌、道具的購買、賣出共用。 |
+| `scripts/money/coin_flight.gd`          | 金幣噴出、翻面飛行與落點光環，與貓牌、道具的購買、賣出及回收桶入帳共用。 |
 | `scripts/gameplay/economy_presenter.gd` | 串接過關獎勵、商店、買賣與頂部金錢顯示。                   |
 
 `tests/level_reward/level_reward_test.gd` 驗證各項金額、利息取整與上限、明細順序、貓牌與任務單接口、過關入帳，以及最終關結束整場時金錢維持不變。
