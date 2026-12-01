@@ -85,13 +85,13 @@ func _test_train() -> void:
 	board[Vector2i(4, 0)] = Card.new(2, 0)
 	board[Vector2i(4, 1)] = Card.new(2, 1)
 	var plain := Scoring.evaluate(board, [])
-	board[Vector2i(4, 0)].seal = "train"
+	board[Vector2i(4, 0)].stamp("train")
 	var trained := Scoring.evaluate(board, [])
 	var pair: Dictionary = _group(trained, Vector2i.RIGHT)
 	_check(is_equal_approx(pair.score, _group(plain, Vector2i.RIGHT).score * (1 + bonus)), "A train boosts horizontal groups across gaps in its row")
 	_check(is_equal_approx(_group(trained, Vector2i.DOWN).score, _group(plain, Vector2i.DOWN).score * (1 + bonus)), "A train boosts vertical groups in its column")
 	board[Vector2i(5, 0)] = Card.new(11, 2)
-	board[Vector2i(5, 0)].seal = "train"
+	board[Vector2i(5, 0)].stamp("train")
 	_check(is_equal_approx(_group(Scoring.evaluate(board, []), Vector2i.RIGHT).score, _group(plain, Vector2i.RIGHT).score * (1 + 2 * bonus)), "Trains on one line add")
 
 # 不同種的材質與印章倍率相乘。
@@ -99,7 +99,7 @@ func _test_mixed_boosts() -> void:
 	var board := _row([8, 8], [0, 1])
 	var plain: float = Scoring.evaluate(board, []).groups[0].score
 	board[Vector2i.ZERO].material = "chain"
-	board[Vector2i.RIGHT].seal = "train"
+	board[Vector2i.RIGHT].stamp("train")
 	var chain: float = 1 + Materials.MATERIALS.chain.group_bonus
 	var train: float = 1 + Seals.SEALS.train.line_bonus
 	_check(is_equal_approx(Scoring.evaluate(board, []).groups[0].score, plain * chain * train), "Different marks multiply")

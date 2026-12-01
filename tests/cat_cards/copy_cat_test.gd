@@ -30,14 +30,14 @@ func _test_assign() -> void:
 func _test_definition() -> void:
 	var forms := {"copy": "industry"}
 	var copied := Forms.definition("copy", forms)
-	_check(copied.measure == "level_operations" and copied.value == Catalog.CARDS.industry.value, "Copied run growth counts this level only")
+	_check(copied.measure == "copied_operations" and copied.value == Catalog.CARDS.industry.value, "Copied run growth counts from the copy's start")
 	_check(Forms.definition("industry", forms).measure == "operations", "The original keeps its run total")
 	_check(Forms.definition("copy", {}) == Catalog.CARDS.copy, "Without a form Copy Cat keeps its own definition")
 	var board := {Vector2i.ZERO: Card.new(9, 0), Vector2i.RIGHT: Card.new(9, 1)}
 	var raw := Scoring.evaluate(board, [])
-	var state := {"operations": 5, "level_operations": 1, "forms": forms}
+	var state := {"operations": 5, "copied_operations": 1, "forms": forms}
 	var result := Resolver.resolve(raw, board, ["industry", "copy"], state)
-	var subtotal: float = raw.base + Catalog.CARDS.industry.value * (state.operations + state.level_operations)
+	var subtotal: float = raw.base + Catalog.CARDS.industry.value * (state.operations + state.copied_operations)
 	_check(is_equal_approx(result.total, subtotal * raw.multiplier), "Copied growth starts from this level's operations")
 
 # 規則類效果逐張疊加：容量再減一次，王牌貓的得分資格沿用第一張。
@@ -54,11 +54,18 @@ func _test_loadout() -> void:
 	var cats = Loadout.new()
 	cats.select(["industry", "copy"])
 	cats.commit({"operations": 3})
-	cats.begin_level()
-	_check(cats.forms == {"copy": "industry"} and cats.level_starts.operations == cats.totals.operations, "Each level records the form and the operations so far")
+	cats.begin_level(0)
+	_check(cats.forms == {"copy": "industry"} and cats.form_starts.operations == 3, "The first form starts from the run total")
+	cats.commit({"operations": 2})
 	cats.finish_level()
 	_check(cats.forms.is_empty(), "Finishing a level reverts Copy Cat")
-	cats.begin_level()
+	cats.begin_level(0)
+	_check(cats.form_starts.operations == 3, "The same form keeps counting across levels")
+	cats.reorder(["copy", "industry"])
+	cats.begin_level(0)
+	cats.reorder(["industry", "copy"])
+	cats.begin_level(0)
+	_check(cats.form_starts.operations == 5, "A broken streak starts the count again")
 	cats.remove("copy")
 	_check(cats.forms.is_empty(), "Selling Copy Cat removes its form")
 
@@ -86,19 +93,20 @@ func _test_level_cycle() -> void:
 	game.advance()
 	_check(game.cat_state().forms == {"copy": "matching"}, "The next level copies the left cat again")
 
+# Copy Cat 連續變成勤勞貓時累積接著計算。
 func _test_level_operations() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["industry", "copy"])
 	game.score = Rules.DIG_COST
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.dig(Vector2i.ZERO)
-	_check(game.cat_state().operations == 1 and game.cat_state().level_operations == 1, "Pending operations count for both totals")
+	_check(game.cat_state().operations == 1 and game.cat_state().copied_operations == 1, "Pending operations count for both totals")
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.score = game.target()
 	game.settle()
 	game.advance()
 	var state: Dictionary = game.cat_state()
-	_check(state.operations == 1 and state.level_operations == 0, "A new level restarts the copied count from zero")
+	_check(state.operations == 1 and state.copied_operations == 1, "The same form keeps its copied count in the next level")
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:

@@ -27,7 +27,7 @@ func _test_airdrop() -> void:
 	game.place(game.hand[0], Vector2i.ZERO)
 	var rings: int = Seals.SEALS.airdrop.rings
 	_check(not game.can_place(game.hand[0], Vector2i.ONE), "Plain cards need an orthogonal neighbor")
-	game.hand[0].set_seal("airdrop")
+	game.hand[0].stamp("airdrop")
 	_check(game.can_place(game.hand[0], Vector2i.ONE), "An airdrop reaches diagonal cells")
 	_check(not game.can_place(game.hand[0], Vector2i(rings + 1, 0)), "Airdrops stay within their rings")
 	_check(game.place(game.hand[0], Vector2i(rings, rings)), "An airdrop opens a new island at the corner of its rings")
@@ -37,9 +37,9 @@ func _test_airdrop() -> void:
 func _test_black_hole() -> void:
 	var first := _game()
 	var lone: Card = first.hand[0]
-	lone.set_seal("black_hole")
+	lone.stamp("black_hole")
 	first.place(lone, Vector2i.ZERO)
-	_check(lone.charges == 1 and not lone.spent(), "Absorbing nothing keeps the charge")
+	_check(lone.charges.black_hole == 1 and not lone.spent(), "Absorbing nothing keeps the charge")
 	var game := _game()
 	var left := _put(game, Vector2i.ZERO)
 	var right := _put(game, Vector2i(2, 0))
@@ -47,12 +47,12 @@ func _test_black_hole() -> void:
 	var corner := _put(game, Vector2i(2, -1))
 	left.material = "chain"
 	var hole: Card = game.hand[0]
-	hole.set_seal("black_hole")
+	hole.stamp("black_hole")
 	var gain: int = left.score() + right.score() + top.score()
 	_check(game.place(hole, Vector2i.RIGHT), "A black hole can be placed")
 	_check(hole.bonus == gain and hole.spent() and game.board.size() == 2 and game.board[Vector2i(2, -1)] == corner, "A black hole absorbs chained and plain neighbors")
 	_check(game.cat_state().deletions == 3, "Absorbed cards count as pending deletions")
-	_check(game.undo() and hole.bonus == 0 and hole.charges == 1 and game.board[Vector2i.ZERO] == left, "Undo restores the absorbed cards")
+	_check(game.undo() and hole.bonus == 0 and hole.charges.black_hole == 1 and game.board[Vector2i.ZERO] == left, "Undo restores the absorbed cards")
 	game.place(hole, Vector2i.RIGHT)
 	game.settle()
 	_check([left, right, top].all(func(card): return not game.deck.cards.has(card)) and game.deck.cards.has(hole), "Settling deletes the absorbed cards")
@@ -65,9 +65,9 @@ func _test_black_hole_floor() -> void:
 	while game.deck.cards.size() > Rules.DECK_FLOOR + 1:
 		game.deck.delete(game.deck.draw_pile.back())
 	var hole: Card = game.hand[0]
-	hole.set_seal("black_hole")
+	hole.stamp("black_hole")
 	game.place(hole, Vector2i.RIGHT)
-	_check(game.board[Vector2i.ZERO] == left and game.board[Vector2i(2, 0)] == right and hole.charges == 1, "A black hole holds back when the deck would fall below its floor")
+	_check(game.board[Vector2i.ZERO] == left and game.board[Vector2i(2, 0)] == right and hole.charges.black_hole == 1, "A black hole holds back when the deck would fall below its floor")
 	game.undo()
 	game.board.erase(Vector2i(2, 0))
 	game.place(hole, Vector2i.RIGHT)
@@ -78,12 +78,12 @@ func _test_black_hole_floor() -> void:
 func _test_battery() -> void:
 	var game := _game()
 	var battery: Card = game.hand[0]
-	battery.set_seal("battery")
+	battery.stamp("battery")
 	var held: Card = game.hand[1]
-	held.set_seal("battery")
+	held.stamp("battery")
 	game.place(battery, Vector2i.ZERO)
 	game.settle()
-	_check(battery.charges == Seals.SEALS.battery.charges - 1 and held.charges == Seals.SEALS.battery.charges, "Only batteries on the board count down")
+	_check(battery.charges.battery == Seals.SEALS.battery.charges - 1 and held.charges.battery == Seals.SEALS.battery.charges, "Only batteries on the board count down")
 	game.place(game.hand.filter(func(card): return card != held)[0], Vector2i.RIGHT)
 	game.settle()
 	_check(not game.board.values().has(battery) and not game.deck.cards.has(battery), "An empty battery burns away")
@@ -93,20 +93,20 @@ func _test_battery() -> void:
 func _test_battery_floor() -> void:
 	var game := _game()
 	var battery: Card = game.hand[0]
-	battery.set_seal("battery")
-	battery.charges = 1
+	battery.stamp("battery")
+	battery.charges.battery = 1
 	game.place(battery, Vector2i.ZERO)
 	while game.deck.cards.size() > Rules.DECK_FLOOR:
 		game.deck.delete(game.deck.draw_pile.back())
 	game.settle()
-	_check(game.board[Vector2i.ZERO] == battery and battery.seal.is_empty() and game.aftermath.sealed == [battery], "A battery at the floor loses only its seal")
+	_check(game.board[Vector2i.ZERO] == battery and battery.seals.is_empty() and game.aftermath.sealed == [battery], "A battery at the floor loses only its seal")
 
 # 年輪每次參與得分讓本牌永久加分，沒有參與得分的結算不成長。
 func _test_ring() -> void:
 	var game := _game()
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	var ring: Card = game.board[Vector2i.ZERO]
-	ring.set_seal("ring")
+	ring.stamp("ring")
 	var growth: int = Seals.SEALS.ring.growth
 	game.settle()
 	_check(ring.bonus == growth, "A scoring ring grows")
@@ -120,8 +120,8 @@ func _test_ring() -> void:
 func _test_conveyor() -> void:
 	var game := _game()
 	_place(game, [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.RIGHT, Vector2i(1, -1)])
-	game.board[Vector2i.ZERO].set_seal("conveyor")
-	game.board[Vector2i.RIGHT].set_seal("conveyor")
+	game.board[Vector2i.ZERO].stamp("conveyor")
+	game.board[Vector2i.RIGHT].stamp("conveyor")
 	var upper: Card = game.board[Vector2i.UP]
 	var lower: Card = game.board[Vector2i.DOWN]
 	var lone: Card = game.board[Vector2i(1, -1)]
@@ -138,7 +138,7 @@ func _test_magnet() -> void:
 	var game := _game()
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	var magnet: Card = game.board[Vector2i.ZERO]
-	magnet.set_seal("magnet")
+	magnet.stamp("magnet")
 	game.score = Rules.DIG_COST
 	game.dig(Vector2i.ZERO)
 	_check(game.hand.has(magnet) and not game.reserved_cards().has(magnet), "A dug magnet returns to the hand")
@@ -164,7 +164,7 @@ func _test_anchor() -> void:
 	game.start(Rules.TEST_SEED)
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(2, 0)])
 	var anchor: Card = game.board[Vector2i(2, 0)]
-	anchor.set_seal("anchor")
+	anchor.stamp("anchor")
 	game.score = game.target()
 	game.settle()
 	game.advance()

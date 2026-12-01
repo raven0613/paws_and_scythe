@@ -157,7 +157,7 @@ func _view(card: Card) -> Control:
 
 func _refresh(animate_groups := false) -> void:
 	$board.reset_focus()
-	var active: Array = game.hand + game.board.values()
+	var active: Array = game.hand + game.board.values() + game.buried.values()
 	for card in _views:
 		if not active.has(card):
 			var view: Control = _views[card]
@@ -167,7 +167,11 @@ func _refresh(animate_groups := false) -> void:
 	var board_views := {}
 	for cell in game.board:
 		board_views[cell] = _view(game.board[cell])
+	var buried_views := {}
+	for cell in game.buried:
+		buried_views[cell] = _view(game.buried[cell])
 	$board.set_start(game.start_open())
+	$board.show_buried(buried_views)
 	$board.show_cards(board_views)
 	var hand_views: Array = []
 	for card in game.hand:
@@ -257,7 +261,7 @@ func _place_selected_card(cell: Vector2i) -> void:
 
 # 拖起手牌：清除選取與場上操作模式，由拖曳控制器接手；無法出牌時不拖起，場上放不下這張牌時提示場上張數。
 func _start_drag(card: Control, pointer: Vector2) -> void:
-	if not game.can_play() or not game.has_room(card.card):
+	if not game.can_play() or not game.has_spot(card.card):
 		if game.can_play():
 			$resources_display.alert_board_full()
 		return
@@ -352,6 +356,8 @@ func _undo_action() -> void:
 			else:
 				$board.prepare_return(card, action.cell)
 				await _card_animator.play_undo_dig(card)
+		"trace":
+			_views[action.card].set_card(action.card)
 	_finish_card_action()
 
 func _complete_settlement() -> void:
@@ -419,9 +425,13 @@ func _update_input() -> void:
 	$board.set_camera_input_enabled(browsing)
 	$camera_controls.set_controls_enabled(browsing)
 	$hand_area.set_selection_enabled(browsing and targets.hand_selectable(game))
-	var placing: bool = active and not targets.is_active() and selected.size() == 1 and game.can_play() and game.has_room(selected[0])
+	var placing: bool = active and not targets.is_active() and selected.size() == 1 and game.can_play() and game.has_spot(selected[0])
 	var held: RefCounted = _drag.card.card if dragging else (selected[0] if placing else null)
+	var covers: Array[Vector2i] = []
+	if held != null:
+		covers.assign(game.board.keys().filter(func(cell: Vector2i): return game.can_place(held, cell)))
 	$board.set_rings(0 if held == null else game.placement_rings(held))
+	$board.set_coverable(covers)
 	$board.set_input_enabled(dragging or placing or (active and targets.picks_cell(game)), game.status == Run.Status.PLAYING)
 	_actions.refresh_views(active)
 	var actions := $action_buttons

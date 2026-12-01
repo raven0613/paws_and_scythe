@@ -29,7 +29,7 @@ const FOUR_SIZE = 4
 const FOUR_LENGTH_BONUS = 1.0
 const HAND_BONUSES = {
 	"pair": 15, "two_pair": 40, "three": 60,
-	"straight": 100, "flush": 100, "full_house": 160, "four": 240, "straight_flush": 450,
+	"straight": 100, "flush": 100, "full_house": 180, "four": 240, "straight_flush": 450,
 }
 const HAND_NAMES = {
 	"high": "高牌", "pair": "對子", "two_pair": "兩對", "three": "三條",

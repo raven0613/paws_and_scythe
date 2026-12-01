@@ -16,9 +16,10 @@ const CARDS = {
 }
 # 每種材質與印章各有一張轉換牌，作用於手牌或場上的牌並取代原本的材質或印章。商店抽中轉換牌類別時，
 # 材質與印章各算一項，權重為 FAMILY_WEIGHTS，抽中後材質依各自的權重、印章依稀有度權重決定種類。
+# 材質牌的買價為 MATERIAL_PRICE，印章牌與帶稀有度的材質牌依 RARITY_PRICES。
 const FAMILY_WEIGHTS = {"material": 2, "seal": 2}
 const MATERIAL_PRICE = 3
-const SEAL_PRICES = {"R": 3, "SR": 5, "SSR": 7}
+const RARITY_PRICES = {"R": 3, "SR": 5, "SSR": 7}
 const MATERIAL_TEXT = "將一張牌的材質換成{name}：{effect}"
 const SEAL_TEXT = "在一張牌蓋上{name}印章：{effect}"
 # 回收桶的收入為牌面點數除以 RECYCLE_DIVISOR 後無條件捨去，A 為 14 點。
@@ -57,9 +58,9 @@ static func _definitions() -> Dictionary:
 	for material in Materials.MATERIALS:
 		var entry: Dictionary = Materials.MATERIALS[material]
 		result[material_id(material)] = {"name": entry.name, "target": "card", "family": "material",
-			"material": material, "price": MATERIAL_PRICE, "weight": entry.weight}
+			"material": material, "price": RARITY_PRICES[entry.rarity] if entry.has("rarity") else MATERIAL_PRICE, "weight": entry.weight}
 	for seal in Seals.SEALS:
 		var entry: Dictionary = Seals.SEALS[seal]
 		result[seal_id(seal)] = {"name": entry.name, "target": "card", "family": "seal",
-			"seal": seal, "rarity": entry.rarity, "price": SEAL_PRICES[entry.rarity]}
+			"seal": seal, "rarity": entry.rarity, "price": RARITY_PRICES[entry.rarity]}
 	return result

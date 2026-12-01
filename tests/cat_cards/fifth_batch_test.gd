@@ -29,7 +29,7 @@ func _test_deck_size_cats() -> void:
 	var sacrifice: float = Catalog.CARDS.sacrifice.value * thin.deletions
 	_check(is_equal_approx(Resolver.resolve(raw, board, ["sacrifice"], thin).total, raw.base * (raw.multiplier + sacrifice)), "Deletions raise the combo multiplier")
 
-# Copy Cat 變成獻祭貓時，永久刪除從本關開始計算。
+# Copy Cat 連續變成獻祭貓時，永久刪除從第一次變成它的那一關接著計算。
 func _test_sacrifice_copy() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["sacrifice", "copy"])
@@ -40,7 +40,7 @@ func _test_sacrifice_copy() -> void:
 	game.advance()
 	game.deck.delete(game.deck.draw_pile.back())
 	var state: Dictionary = game.cat_state()
-	_check(state.deletions == 2 and state.level_deletions == 1, "Run and level deletions are tracked apart")
+	_check(state.deletions == 2 and state.copied_deletions == 2, "A Copy Cat that stays the same keeps counting deletions")
 
 # 島主貓：每座恰好有一組得分牌型的孤島讓總分倍率增加，有兩組的孤島與沒有牌型的孤島不算。
 func _test_island_lord() -> void:

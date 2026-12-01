@@ -11,12 +11,12 @@ const DIM_COLOR = Color(0.38, 0.4, 0.48)
 # Hover 說明的永久加分列。
 const BONUS_TEXT = "永久加分 +%d"
 # 正式素材完成前的材質與印章標示：材質內框距牌緣 MATERIAL_FRAME_INSET、寬 MATERIAL_FRAME_WIDTH，標示字在右上角；
-# 印章為左下角半徑 SEAL_RADIUS 的圓形徽記，電池以剩下的次數取代標示字。
+# 印章為左下角半徑 SEAL_RADIUS 的圓形徽記，依蓋上的先後排在 SEAL_CENTERS，電池以剩下的次數取代標示字。
 # 用過免費操作的紙箱標示字為 SPENT_TAG_COLOR，吸收過的黑洞徽記為 SPENT_SEAL_COLOR。
 const MATERIAL_FRAME_INSET = 2.0
 const MATERIAL_FRAME_WIDTH = 3.0
 const MATERIAL_TAG_POSITION = Vector2(53, 3)
-const SEAL_CENTER = Vector2(17, 75)
+const SEAL_CENTERS = [Vector2(17, 75), Vector2(39, 75)]
 const SEAL_RADIUS = 10.0
 const MARK_TAG_SIZE = Vector2(18, 18)
 const MARK_FONT_SIZE = 12

@@ -206,7 +206,7 @@ func _test_reserved_recycling() -> void:
 	_check_unique(game)
 
 func _check_unique(game) -> void:
-	var all: Array = game.hand + game.board.values() + game.deck.draw_pile + game.deck.discard_pile + game.reserved_cards()
+	var all: Array = game.hand + game.board.values() + game.deck.draw_pile + game.deck.discard_pile + game.reserved_cards() + game.buried.values()
 	var unique := {}
 	for card in all:
 		unique[card] = game.deck.cards.has(card)

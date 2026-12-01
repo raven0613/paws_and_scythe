@@ -8,7 +8,7 @@
 
 `src/scenes/card_placement/card_placement.tscn` 使用底色、外框與加號素材，提供 `Initial`、`Available` 兩種狀態。Initial 在下方顯示「放置第一張牌」；Available 顯示加號。點擊待放格送出 `placement_requested(cell)`，合法座標由 board 提供。空盤直接顯示中心起始格，選取一張手牌後啟用點擊。已有卡牌時，本次仍有出牌額度且場上未達容量上限，並且恰好選取一張手牌或正在拖曳手牌，才顯示待放格；出牌後、取消選取、選取多張及進入場上操作模式時收起。拖曳期間 board 依游標位置鎖定最近的合法待放格，被鎖定的格子使用 Hover 配色並以 Back Out 放大，解除時縮回。顯示與收起均使用透明度與縮放補間。收起時立即釋放滑鼠輸入，讓空白處可拖曳鏡頭。
 
-`board.tscn` 的 `content/cards` 包含實際的 playing_card，`content/placements` 包含依規則生成的 card_placement。空盤提供中心初始格；其餘情況收集所有實體卡牌上下左右的空位，合併重複格子並排除已有卡牌的位置。新一關場上只有錨牌、還沒放下本關的牌時，gameplay 將核心的 `start_open` 交給 board，中心初始格以 Initial 狀態另外加入待放格，放下第一張後收起。選取或拖曳空降牌時，gameplay 將 board 的範圍設為空降印章的兩圈，改為收集每張實體卡牌外圍兩圈以內、斜角也算的空位，放下或取消後恢復。環狀結構內的空格及孤立牌群周圍的空位套用相同規則。合法空位在更新時沿用既有實例，移除的空位完成退場補間後釋放。
+`board.tscn` 的 `content/cards` 包含實際的 playing_card，`content/placements` 包含依規則生成的 card_placement。空盤提供中心初始格；其餘情況收集所有實體卡牌上下左右的空位，合併重複格子並排除已有卡牌的位置。新一關場上只有錨牌、還沒放下本關的牌時，gameplay 將核心的 `start_open` 交給 board，中心初始格以 Initial 狀態另外加入待放格，放下第一張後收起。選取或拖曳的手牌可以疊放到幽靈上時，gameplay 把這些格子交給 board，待放格出現在幽靈上方；`content/placements` 圖層在 `content/cards` 之上，`content/buried` 圖層在卡牌之下，顯示被壓住的幽靈，依 `board_config.gd` 的 `BURIED_OFFSET` 從上方的牌左上方露出一角。選取或拖曳空降牌時，gameplay 將 board 的範圍設為空降印章的兩圈，改為收集每張實體卡牌外圍兩圈以內、斜角也算的空位，放下或取消後恢復。環狀結構內的空格及孤立牌群周圍的空位套用相同規則。合法空位在更新時沿用既有實例，移除的空位完成退場補間後釋放。
 
 ## 遊戲串接
 

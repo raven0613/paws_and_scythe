@@ -24,9 +24,10 @@ static func plan(board: Dictionary, result: Dictionary, room: int, nuggets: Dict
 	var sealed: Array = []
 	for cell in cells:
 		var card: RefCounted = board[cell]
-		if card.seal_rule("burns", false):
+		var battery: String = card.seal_with("burns")
+		if not battery.is_empty():
 			countdown.append(card)
-			if card.charges <= 1:
+			if card.charges[battery] <= 1:
 				(burned if burned.size() < room else sealed).append(cell)
 	var layout := board.duplicate()
 	for cell in burned:

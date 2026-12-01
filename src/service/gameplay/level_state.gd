@@ -1,8 +1,8 @@
 extends RefCounted
 
-# 一關之內的牌陣、手牌與操作：放牌、交換、挖牌、棄牌與撤銷，跨結算的牌型記憶，以及材質與印章在盤面上的效果：
-# 紙箱的免費操作、鎖鏈的固定、撲滿的儲存和釋放、金礦的累積與兌現、磁鐵回到手牌、錨跨關留在場上、空降的落點、
-# 黑洞的吸收，與結算後的年輪、電池和傳送帶。run_state.gd 繼承本檔，加上整局流程、貓牌、商店與道具。
+# 一關之內的牌陣、手牌與操作：放牌、描圖、交換、挖牌、棄牌與撤銷，跨結算的牌型記憶，以及材質與印章在盤面上的效果：
+# 紙箱的免費操作、鎖鏈的固定、幽靈被壓住與浮上、撲滿與金礦的帳、磁鐵回到手牌、錨跨關留在場上、空降的落點、
+# 黑洞的吸收，與結算後的年輪、金礦、電池和傳送帶。run_state.gd 繼承本檔，加上整局流程、貓牌、商店與道具。
 signal transaction_started(kind: String, detail: Dictionary)
 signal transaction_completed
 
@@ -12,6 +12,7 @@ const Card = preload("res://src/service/gameplay/card.gd")
 const BoardRules = preload("res://src/service/board/board_rules.gd")
 const Aftermath = preload("res://src/service/card_marks/seal_aftermath.gd")
 const Memory = preload("res://src/service/gameplay/group_memory.gd")
+const Ledger = preload("res://src/service/card_marks/mark_ledger.gd")
 const NEIGHBORS = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 enum Status { PLAYING, LEVEL_CLEARED, WON, LOST }
 
@@ -19,6 +20,8 @@ var deck = Deck.new()
 var last_draw: Array[Dictionary] = []
 var hand: Array = []
 var board: Dictionary = {}
+# 被疊放壓住的幽靈依格子記錄；被壓住的牌不在場上，上方的牌離開時浮上來。
+var buried: Dictionary = {}
 var played: Array = []
 var history: Array[Dictionary] = []
 var score := 0.0
@@ -39,12 +42,8 @@ var memory = Memory.new()
 # razed_cards 為本關參與過已獎勵牌型的牌。
 var turn_gains := {"steady_digs": 0, "razed_score": 0.0}
 var razed_cards: Dictionary = {}
-# 本關每張撲滿儲存的分數，以及已去除、等待下一次結算入帳的釋放。
-var savings: Dictionary = {}
-var releases: Array[Dictionary] = []
-# 本關每張金礦累積的金錢，以及本次結算待確認的去除已兌現的金錢，撤銷時退回。
-var nuggets: Dictionary = {}
-var mined: Dictionary = {}
+# 撲滿與金礦記在牌上、去除時兌現的帳，格式見 mark_ledger.gd。
+var ledger = Ledger.new()
 # 最近一次結算後的印章效果，格式見 seal_aftermath.gd，另有 sealed 為牌庫達下限時只燒掉印章的電池。
 var aftermath: Dictionary = {}
 var hand_limit := Config.HAND_LIMIT
@@ -74,32 +73,65 @@ func is_board_full() -> bool:
 func placement_rings(card: Card) -> int:
 	return card.seal_rule("rings", 0)
 
+# 空格依放牌距離判定並需要容量；疊放在幽靈上時，上方的牌取代幽靈的位置，容量維持原狀。
 func can_place(card: Card, cell: Vector2i) -> bool:
+	if not can_play() or not hand.has(card):
+		return false
+	if board.has(cell):
+		return coverable(cell)
 	var cells: Array[Vector2i] = []
 	cells.assign(board.keys())
-	return can_play() and hand.has(card) and has_room(card) and BoardRules.can_place(cells, cell, placement_rings(card), start_open())
+	return has_room(card) and BoardRules.can_place(cells, cell, placement_rings(card), start_open())
+
+# 手上的牌有地方可以放：場上還有容量，或有可以疊放的幽靈。
+func has_spot(card: Card) -> bool:
+	return has_room(card) or board.keys().any(coverable)
+
+# 場上的幽靈還沒有被壓住時，可以直接疊放其他的牌；一格最多兩張牌。
+func coverable(cell: Vector2i) -> bool:
+	return board.has(cell) and board[cell].material_rule("coverable", false) and not buried.has(cell)
 
 # 本關還沒有放下牌時起始格開放，場上的錨牌旁同樣可以放；放下第一張後起始格收起，撤銷回到最前面時重新開放。
 func start_open() -> bool:
 	return level_places == 0
 
 # 放下還有次數的黑洞時吸收四周的牌；被吸收的牌與挖牌一樣待確認，撤銷放牌時回到原格。
+# 疊放在幽靈上時 covered 為被壓住的幽靈，撤銷時浮上來。
 func place(card: Card, cell: Vector2i) -> bool:
 	if not can_place(card, cell):
 		return false
 	var absorbed := _absorbable(card, cell)
-	transaction_started.emit("place", {"card": card, "cell": cell, "absorbed": absorbed})
-	history.append({"kind": "place", "cell": cell, "card": card, "index": hand.find(card), "absorbed": absorbed})
+	var detail := {"kind": "place", "cell": cell, "card": card, "index": hand.find(card), "absorbed": absorbed, "covered": board.get(cell)}
+	transaction_started.emit("place", detail)
+	history.append(detail)
 	hand.erase(card)
+	if detail.covered != null:
+		buried[cell] = detail.covered
 	board[cell] = card
 	played.append(card)
 	level_places += 1
 	if not absorbed.is_empty():
 		for entry in absorbed:
 			card.bonus += entry.card.score()
-			entry.paid = nuggets.get(entry.card, 0)
+			entry.paid = ledger.nuggets.get(entry.card, 0)
 			_remove(entry.cell)
-		card.charges -= 1
+		card.charges[card.seal_with("absorbs")] -= 1
+	transaction_completed.emit()
+	return true
+
+# 描圖紙打到場上的一張牌上，複製點數與花色後留在手上；算一次出牌，撤銷時恢復原本的點數與花色。
+func can_trace(card: Card, cell: Vector2i) -> bool:
+	return can_play() and hand.has(card) and card.material_rule("traces", false) and board.has(cell)
+
+func trace(card: Card, cell: Vector2i) -> bool:
+	if not can_trace(card, cell):
+		return false
+	var detail := {"kind": "trace", "cell": cell, "card": card, "rank": card.rank, "suit": card.suit}
+	transaction_started.emit("trace", detail)
+	history.append(detail)
+	card.rank = board[cell].rank
+	card.suit = board[cell].suit
+	played.append(card)
 	transaction_completed.emit()
 	return true
 
@@ -107,7 +139,8 @@ func place(card: Card, cell: Vector2i) -> bool:
 # 吸收時 paid 記下被吸收的金礦兌現的金錢。
 func _absorbable(card: Card, cell: Vector2i) -> Array:
 	var absorbed: Array = []
-	if not card.seal_rule("absorbs", false) or card.charges == 0:
+	var hole := card.seal_with("absorbs")
+	if hole.is_empty() or card.charges[hole] == 0:
 		return absorbed
 	for direction in NEIGHBORS:
 		if board.has(cell + direction):
@@ -303,6 +336,9 @@ func undo() -> bool:
 	match action.kind:
 		"place":
 			board.erase(action.cell)
+			if action.covered != null:
+				board[action.cell] = action.covered
+				buried.erase(action.cell)
 			hand.insert(mini(action.index, hand.size()), action.card)
 			played.erase(action.card)
 			level_places -= 1
@@ -310,7 +346,11 @@ func undo() -> bool:
 				for entry in action.absorbed:
 					action.card.bonus -= entry.card.score()
 					_restore(entry.cell, entry.card)
-				action.card.charges += 1
+				action.card.charges[action.card.seal_with("absorbs")] += 1
+		"trace":
+			action.card.rank = action.rank
+			action.card.suit = action.suit
+			played.erase(action.card)
 		"swap":
 			_swap(action.a, action.b)
 			board[action.a].bonus -= action.bonus
@@ -353,59 +393,46 @@ func _confirm_history() -> void:
 				for entry in action.absorbed:
 					deck.delete(entry.card)
 	history.clear()
-	mined.clear()
+	ledger.mined.clear()
 
 # 去除：牌在關卡中離開場上，挖牌、炸藥包、回收桶、黑洞與電池燒毀都經過這裡；關卡結束清空盤面不算去除。
-# 撲滿去除時釋放儲存的分數，等待下一次結算入帳；金礦去除時立即獲得累積的金錢。
+# 撲滿去除時釋放儲存的分數，等待下一次結算入帳；金礦去除時立即獲得累積的金錢；底下壓著的幽靈浮上來。
 func _remove(cell: Vector2i) -> Card:
 	var card: Card = board[cell]
 	board.erase(cell)
-	if savings.get(card, 0.0) > 0.0:
-		releases.append({"card": card, "seal": card.seal, "amount": savings[card]})
-	savings.erase(card)
-	if nuggets.has(card):
-		money += nuggets[card]
-		mined[card] = nuggets[card]
-		nuggets.erase(card)
+	_surface(cell)
+	money += ledger.cash_out(card)
 	return card
 
-# 撤銷時牌回到原格，釋放的分數收回撲滿，兌現的金錢退回金礦。
+# 撤銷時牌回到原格，浮上來的幽靈重新被壓住，釋放的分數收回撲滿，兌現的金錢退回金礦。
 func _restore(cell: Vector2i, card: Card) -> void:
+	if board.has(cell):
+		buried[cell] = board[cell]
 	board[cell] = card
-	if mined.has(card):
-		money -= mined[card]
-		nuggets[card] = mined[card]
-		mined.erase(card)
-	for release in releases:
-		if release.card == card:
-			savings[card] = release.amount
-			releases.erase(release)
-			return
+	money -= ledger.restore(card)
 
-# 每次結算後，場上的撲滿依印章的比例儲存本次得分。
-func _save(earned: float) -> void:
-	for card in board.values():
-		var rate: float = card.seal_rule("saving", 0.0)
-		if rate > 0.0:
-			savings[card] = savings.get(card, 0.0) + earned * rate
+# 上方沒有牌的格子，底下壓著的幽靈浮上來。
+func _surface(cell: Vector2i) -> void:
+	if buried.has(cell) and not board.has(cell):
+		board[cell] = buried[cell]
+		buried.erase(cell)
 
 # 結算後的材質與印章效果：年輪成長、金礦累積、電池倒數，歸零時永久刪除本牌，牌庫達下限時只燒掉印章；最後傳送帶移動牌。
 # 套用後 burned 與 sealed 改為列出牌，payouts 為燒毀的金礦兌現的金錢。
 func _apply_aftermath(result: Dictionary) -> void:
-	aftermath = Aftermath.plan(board, result, deletion_room(), nuggets)
+	aftermath = Aftermath.plan(board, result, deletion_room(), ledger.nuggets)
 	for entry in aftermath.growth:
 		entry.card.bonus += entry.amount
-	for entry in aftermath.mining:
-		nuggets[entry.card] = nuggets.get(entry.card, 0) + entry.amount
+	ledger.mine(aftermath.mining)
 	for card in aftermath.countdown:
-		card.charges -= 1
+		card.charges[card.seal_with("burns")] -= 1
 	aftermath.sealed = aftermath.sealed.map(func(cell: Vector2i): return board[cell])
 	for card in aftermath.sealed:
-		card.set_seal("")
+		card.unseal(card.seal_with("burns"))
 	aftermath.payouts = {}
 	for cell in aftermath.burned:
-		if nuggets.has(board[cell]):
-			aftermath.payouts[board[cell]] = nuggets[board[cell]]
+		if ledger.nuggets.has(board[cell]):
+			aftermath.payouts[board[cell]] = ledger.nuggets[board[cell]]
 	aftermath.burned = aftermath.burned.map(func(cell: Vector2i): return _remove(cell))
 	for card in aftermath.burned:
 		deck.delete(card)
@@ -413,6 +440,8 @@ func _apply_aftermath(result: Dictionary) -> void:
 		board.erase(move.from)
 	for move in aftermath.moves:
 		board[move.to] = move.card
+	for cell in buried.keys():
+		_surface(cell)
 
 # 每關開始時清空盤面與本關的分數、額度、撲滿、金礦、牌型記憶與操作紀錄；錨牌留在原座標。
 func _reset_level() -> void:
@@ -421,9 +450,8 @@ func _reset_level() -> void:
 		if board[cell].seal_rule("anchored", false):
 			anchored[cell] = board[cell]
 	board = anchored
-	savings.clear()
-	releases.clear()
-	nuggets.clear()
+	buried.clear()
+	ledger.clear()
 	memory.clear()
 	razed_cards.clear()
 	aftermath = {}
@@ -444,7 +472,7 @@ func _clear_turn() -> void:
 	free_used.clear()
 	free_counts = {"swap": 0, "dig": 0}
 	turn_gains = {"steady_digs": 0, "razed_score": 0.0}
-	mined.clear()
+	ledger.mined.clear()
 
 func _lose(reason: String) -> void:
 	status = Status.LOST

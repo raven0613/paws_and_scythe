@@ -85,7 +85,7 @@ func _test_distribution() -> void:
 		for entry in weights:
 			_check(absf(picked[entry] / float(shown) - _share(weights, entry)) < TOLERANCE * 2, "Items follow their weights: %s" % entry)
 
-# 抽中材質時依材質權重決定種類，抽中印章時依稀有度權重決定稀有度，再從該稀有度的印章中等機率選出。
+# 抽中材質時，帶稀有度的材質依稀有度比例固定抽中，其餘依材質權重分配；抽中印章時依稀有度權重決定稀有度，再從該稀有度的印章中等機率選出。
 func _test_families() -> void:
 	var rng := _rng()
 	var materials := {}
@@ -96,10 +96,17 @@ func _test_families() -> void:
 		var seal := Marks.pick(rng, "seal", [])
 		seals[seal] = seals.get(seal, 0) + 1
 	var material_weights := {}
+	var rare_share := 0.0
 	for material in Materials.MATERIALS:
-		material_weights[Converts.material_id(material)] = Materials.MATERIALS[material].weight
+		var entry: Dictionary = Materials.MATERIALS[material]
+		if entry.has("rarity"):
+			var share := _share(Config.RARITY_WEIGHTS, entry.rarity)
+			rare_share += share
+			_check(absf(materials.get(Converts.material_id(material), 0) / float(SAMPLES) - share) < TOLERANCE, "Rare materials follow their rarity: %s" % material)
+		else:
+			material_weights[Converts.material_id(material)] = entry.weight
 	for id in material_weights:
-		_check(absf(materials.get(id, 0) / float(SAMPLES) - _share(material_weights, id)) < TOLERANCE, "Materials follow their weights: %s" % id)
+		_check(absf(materials.get(id, 0) / float(SAMPLES) - _share(material_weights, id) * (1.0 - rare_share)) < TOLERANCE, "Materials follow their weights: %s" % id)
 	for seal in Seals.SEALS:
 		var rarity: String = Seals.SEALS[seal].rarity
 		var peers: int = Seals.SEALS.values().filter(func(other): return other.rarity == rarity).size()

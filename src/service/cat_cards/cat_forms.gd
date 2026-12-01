@@ -14,11 +14,11 @@ static func assign(ids: Array) -> Dictionary:
 static func card(id: String, forms: Dictionary) -> String:
 	return forms.get(id, id)
 
-# 變身後採用對象的完整定義，整局累積的計量改從本關開始計算。
+# 變身後採用對象的完整定義，整局累積的計量改從開始變成這張貓牌時計算。
 static func definition(id: String, forms: Dictionary) -> Dictionary:
 	if not forms.has(id):
 		return Catalog.CARDS[id]
 	var form: Dictionary = Catalog.CARDS[forms[id]].duplicate(true)
 	if form.has("measure"):
-		form.measure = Catalog.LEVEL_MEASURES.get(form.measure, form.measure)
+		form.measure = Catalog.COPY_MEASURES.get(form.measure, form.measure)
 	return form

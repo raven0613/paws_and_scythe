@@ -37,9 +37,9 @@ func _test_frame() -> void:
 func _test_neighbors() -> void:
 	var side: int = Seals.SEALS.balance.side_bonus
 	var board := _line([8, 8, 8])
-	board[Vector2i.RIGHT].set_seal("balance")
+	board[Vector2i.RIGHT].stamp("balance")
 	_check(Scoring.evaluate(board, []).groups[0].mark_add == side * 2, "A balance boosts both side neighbors")
-	board[Vector2i.RIGHT].set_seal("hourglass")
+	board[Vector2i.RIGHT].stamp("hourglass")
 	_check(Scoring.evaluate(board, []).groups[0].mark_add == 0, "An hourglass skips side neighbors")
 	board[Vector2i(1, -1)] = Card.new(8, 3)
 	var raw := Scoring.evaluate(board, [])
@@ -49,13 +49,13 @@ func _test_neighbors() -> void:
 # 影子讓本牌在每組再計分一次，連同收到的加分與本牌材質的倍率；高牌保底分同樣兩次。
 func _test_shadow() -> void:
 	var board := _line([8, 8])
-	board[Vector2i.ZERO].set_seal("shadow")
+	board[Vector2i.ZERO].stamp("shadow")
 	_check(Scoring.evaluate(board, []).groups[0].score == PAIR + 8 * 3, "A shadow card scores twice")
 	board[Vector2i.ZERO].material = "chain"
 	var bonus: float = Materials.MATERIALS.chain.group_bonus
 	_check(is_equal_approx(Scoring.evaluate(board, []).groups[0].score, (PAIR + 8 * 3) * (1 + bonus * 2)), "A shadow repeats its chain bonus")
 	var lone := {Vector2i.ZERO: Card.new(9, 0)}
-	lone[Vector2i.ZERO].set_seal("shadow")
+	lone[Vector2i.ZERO].stamp("shadow")
 	lone[Vector2i.ZERO].material = "frame"
 	_check(Scoring.evaluate(lone, lone.values()).high == (9 + Materials.MATERIALS.frame.card_add) * 2, "A shadow repeats its high card with the frame")
 
@@ -63,15 +63,15 @@ func _test_shadow() -> void:
 func _test_battery() -> void:
 	var bonus: float = Seals.SEALS.battery.group_bonus
 	var board := _line([8, 8])
-	board[Vector2i.ZERO].set_seal("battery")
+	board[Vector2i.ZERO].stamp("battery")
 	_check(is_equal_approx(Scoring.evaluate(board, []).groups[0].score, (PAIR + 16) * (1 + bonus)), "A battery multiplies its group")
-	board[Vector2i.RIGHT].set_seal("battery")
+	board[Vector2i.RIGHT].stamp("battery")
 	_check(is_equal_approx(Scoring.evaluate(board, []).groups[0].score, (PAIR + 16) * (1 + bonus * 2)), "Two batteries add their bonuses")
 	board[Vector2i.RIGHT].material = "chain"
 	var chain: float = Materials.MATERIALS.chain.group_bonus
 	_check(is_equal_approx(Scoring.evaluate(board, []).groups[0].score, (PAIR + 16) * (1 + bonus * 2) * (1 + chain)), "Battery and chain multiply")
 	var scattered := {Vector2i.ZERO: Card.new(9, 0), Vector2i.RIGHT: Card.new(4, 1)}
-	scattered[Vector2i.ZERO].set_seal("battery")
+	scattered[Vector2i.ZERO].stamp("battery")
 	var high: int = Scoring.evaluate(scattered, scattered.values()).high
 	_check(high == roundi(9 * (1 + Seals.SEALS.battery.high_bonus)) + 4, "A battery multiplies only its own high card")
 
@@ -85,7 +85,7 @@ func _test_neon() -> void:
 	var result := Resolver.resolve(raw, board, [], {})
 	_check(is_equal_approx(result.multiplier, raw.multiplier + combo), "A crossing neon card adds once")
 	_check(result.events.filter(func(event): return event.kind == "mark").size() == 1, "The neon boost is one mark event")
-	board[Vector2i.ZERO].set_seal("shadow")
+	board[Vector2i.ZERO].stamp("shadow")
 	result = Resolver.resolve(Scoring.evaluate(board, []), board, [], {})
 	_check(is_equal_approx(result.multiplier, raw.multiplier + combo * 2), "A shadow repeats the neon boost")
 	var lone := {Vector2i.ZERO: Card.new(9, 0)}
@@ -102,22 +102,22 @@ func _test_neon() -> void:
 # 橋樑可以參與或透明：取階級較高的牌型，透明時不算張數與點數；同種牌型時讓橋樑參與。區段兩端的橋樑一律參與。
 func _test_bridge() -> void:
 	var flush := _line([2, 3, 4, 5, 6, 7], 0, [0, 0, 1, 0, 0, 0])
-	flush[Vector2i(2, 0)].set_seal("bridge")
+	flush[Vector2i(2, 0)].stamp("bridge")
 	var group: Dictionary = Scoring.evaluate(flush, []).groups[0]
 	_check(group.kind == "flush" and group.cells.size() == 5 and group.span.size() == 6, "A transparent bridge lets the flush pass")
 	_check(group.points == 2 + 3 + 5 + 6 + 7, "A transparent bridge adds no points")
 	var straight := _line([2, 3, 4, 8, 5, 6])
-	straight[Vector2i(3, 0)].set_seal("bridge")
+	straight[Vector2i(3, 0)].stamp("bridge")
 	_check(Scoring.evaluate(straight, []).groups[0].kind == "straight", "A bridge joins the straight across it")
 	var four := _line([13, 13, 13, 13])
-	four[Vector2i(2, 0)].set_seal("bridge")
+	four[Vector2i(2, 0)].stamp("bridge")
 	var kept: Dictionary = Scoring.evaluate(four, []).groups[0]
 	_check(kept.kind == "four" and kept.cells.size() == 4, "A fitting bridge takes part")
 	var edge := _line([8, 8, 9])
-	edge[Vector2i(2, 0)].set_seal("bridge")
+	edge[Vector2i(2, 0)].stamp("bridge")
 	_check(Scoring.evaluate(edge, []).groups.size() == 1 and Scoring.evaluate(edge, []).groups[0].kind == "pair", "A bridge at the end joins nothing")
 	var cross := _line([8, 4, 8])
-	cross[Vector2i.RIGHT].set_seal("bridge")
+	cross[Vector2i.RIGHT].stamp("bridge")
 	cross[Vector2i(1, 1)] = Card.new(4, 2)
 	var kinds: Array = Scoring.evaluate(cross, []).groups.map(func(g): return [g.kind, g.direction])
 	_check(kinds.has(["pair", Vector2i.RIGHT]) and kinds.has(["pair", Vector2i.DOWN]), "A bridge is transparent across and takes part along the other line")

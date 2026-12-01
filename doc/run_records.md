@@ -39,12 +39,13 @@
 | `update` | 依狀態欄位名稱找到對應的物件，將列出的鍵新增或覆寫為指定值 |
 | `remove` | 依狀態欄位名稱找到對應的物件，移除列出的鍵 |
 
-按表列順序套用該事件提供的項目，其餘值沿用上一筆狀態。例如 `{"update":{"hand_bonuses":{"pair":30}}}` 將對子的達成分數設為 30，其餘牌型維持原值。狀態涵蓋關卡、目標、分數、金錢、階段、操作額度、手牌、已出牌、盤面、撤銷歷史、容量、整副牌 `deck`、抽牌堆張數、棄牌堆、RNG state、貓牌順序與成長、商店、持有道具 `items` 與各牌型達成分數 `hand_bonuses`。`deck` 依序列出整副牌每張的 `id`、`rank`、`suit`、`bonus`、`material`、`seal` 與印章次數 `charges`，沒有材質或印章時為空字串，永久刪除的牌從中移除；手牌、盤面、歷史與抽牌事件中的卡牌都記為這個 ID。`free_used` 列出本次結算已用過免費操作的紙箱，`free_counts` 為本次結算免費交換與挖牌的次數，`level_digs` 為本關已確認的挖牌次數，`level_places` 為本關放下的牌數，`savings` 列出本關每張撲滿儲存的分數，`nuggets` 列出本關每張金礦累積的金錢，`turn_gains` 為本次結算待確認的巧手與拆遷累積，`razed_cards` 為本關參與過已獎勵牌型的牌，`group_memory` 列出上次結算記下的牌型連續次數 `lineages` 與同一位置的連續次數 `positions`，`releases` 列出已去除、等待下一次結算入帳的撲滿釋放。貓牌的被動規則依持有 ID 查詢 `rules.cats.CARDS`。`phase` 區分 `play`、`reward`、`shop`、`result`。
+按表列順序套用該事件提供的項目，其餘值沿用上一筆狀態。例如 `{"update":{"hand_bonuses":{"pair":30}}}` 將對子的達成分數設為 30，其餘牌型維持原值。狀態涵蓋關卡、目標、分數、金錢、階段、操作額度、手牌、已出牌、盤面、撤銷歷史、容量、整副牌 `deck`、抽牌堆張數、棄牌堆、RNG state、貓牌順序與成長、商店、持有道具 `items` 與各牌型達成分數 `hand_bonuses`。`deck` 依序列出整副牌每張的 `id`、`rank`、`suit`、`bonus`、`material`、依蓋上先後排列的印章 `seals` 與各印章的次數 `charges`，沒有材質時為空字串，永久刪除的牌從中移除；手牌、盤面、歷史與抽牌事件中的卡牌都記為這個 ID。`free_used` 列出本次結算已用過免費操作的紙箱，`free_counts` 為本次結算免費交換與挖牌的次數，`level_digs` 為本關已確認的挖牌次數，`level_places` 為本關放下的牌數，`savings` 列出本關每張撲滿儲存的分數，`nuggets` 列出本關每張金礦累積的金錢，`buried` 依格子列出被壓住的幽靈，`turn_gains` 為本次結算待確認的巧手與拆遷累積，`razed_cards` 為本關參與過已獎勵牌型的牌，`group_memory` 列出上次結算記下的牌型連續次數 `lineages` 與同一位置的連續次數 `positions`，`releases` 列出已去除、等待下一次結算入帳的撲滿釋放。貓牌的被動規則依持有 ID 查詢 `rules.cats.CARDS`。`phase` 區分 `play`、`reward`、`shop`、`result`。
 
 | `kind` | `detail` 與用途 |
 | --- | --- |
 | `start`、`advance` | 新場次／新關卡，保存實際補抽 `draws` |
-| `place` | 卡牌 ID 與放置格；黑洞吸收時 `absorbed` 依序列出被吸收的格子與卡牌，確認時全部永久刪除 |
+| `place` | 卡牌 ID 與放置格；黑洞吸收時 `absorbed` 依序列出被吸收的格子與卡牌，確認時全部永久刪除；疊放在幽靈上時 `covered` 為被壓住的幽靈 |
+| `trace` | 描圖紙的卡牌 ID、目標格，以及描圖前的點數 `rank` 與花色 `suit` |
 | `swap`、`dig` | 目標格、挖出卡牌及實付分數 `cost`；用掉免費次數的紙箱列於 `boxes`，此時 `cost` 為 0；`bonus` 為歷練貓給動到的牌的加分。挖牌另存確認時永久刪除挖掉的牌 `delete`、磁鐵牌回到手牌 `returned`、組數沒有減少 `steady`，以及失效的結算過牌型 `razed`，每筆為失效前的原始分數 `amount` 與組成的卡牌 |
 | `discard` | 棄掉的卡牌及實際補抽 `draws` |
 | `undo` | 被撤銷操作與其原始 `undo_event` ID；狀態變動記下退款及額度恢復 |

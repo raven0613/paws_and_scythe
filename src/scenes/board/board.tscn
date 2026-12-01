@@ -13,6 +13,8 @@ script = ExtResource("1_board")
 
 [node name="content" type="Node2D" parent="."]
 
-[node name="placements" type="Node2D" parent="content"]
+[node name="buried" type="Node2D" parent="content"]
 
 [node name="cards" type="Node2D" parent="content"]
+
+[node name="placements" type="Node2D" parent="content"]

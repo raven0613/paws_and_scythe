@@ -38,7 +38,7 @@ func _init() -> void:
 					var result: Dictionary = game.settle()
 					if not result.is_empty():
 						_check(before == result, "Preview exactly equals committed report")
-			var all: Array = game.hand + game.board.values() + game.deck.draw_pile + game.deck.discard_pile + game.reserved_cards()
+			var all: Array = game.hand + game.board.values() + game.deck.draw_pile + game.deck.discard_pile + game.reserved_cards() + game.buried.values()
 			var unique := {}
 			for card in all:
 				unique[card] = true

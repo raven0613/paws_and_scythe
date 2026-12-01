@@ -31,10 +31,11 @@ func _init() -> void:
 func _test_catalog() -> void:
 	for material in Materials.MATERIALS:
 		var item := {"kind": "convert", "id": Converts.material_id(material)}
-		_check(ItemMarket.price(item) == Converts.MATERIAL_PRICE and Items.target(item) == "card", "Material cards share one price: " + material)
+		var price: int = Converts.RARITY_PRICES[Materials.MATERIALS[material].rarity] if Materials.MATERIALS[material].has("rarity") else Converts.MATERIAL_PRICE
+		_check(ItemMarket.price(item) == price and Items.target(item) == "card", "Material cards follow their price: " + material)
 	for seal in Seals.SEALS:
 		var item := {"kind": "convert", "id": Converts.seal_id(seal)}
-		_check(ItemMarket.price(item) == Converts.SEAL_PRICES[Seals.SEALS[seal].rarity], "Seal cards are priced by rarity: " + seal)
+		_check(ItemMarket.price(item) == Converts.RARITY_PRICES[Seals.SEALS[seal].rarity], "Seal cards are priced by rarity: " + seal)
 	for id in Converts.CARDS:
 		var item := {"kind": "convert", "id": id}
 		_check(ItemMarket.price(item) == Converts.CARDS[id].price and ItemMarket.sell_price(item) == Shop.ITEM_SELL_PRICES.convert, "Conversion cards use catalog prices: " + id)
@@ -170,10 +171,10 @@ func _test_seal_stamp() -> void:
 	var game := _game([piggy, train, battery])
 	game.place(game.hand[0], Vector2i.ZERO)
 	var card: Card = game.board[Vector2i.ZERO]
-	_check(game.apply_item(0, card) and card.seal == "piggy" and game.history.is_empty(), "A seal card marks a board card and confirms earlier operations")
-	game.savings[card] = 10.0
-	_check(game.apply_item(0, card) and card.seal == "train" and not game.savings.has(card), "A new seal replaces the piggy and its savings")
-	_check(game.apply_item(0, card) and card.charges == Seals.SEALS.battery.charges, "A battery starts its countdown")
+	_check(game.apply_item(0, card) and card.has_seal("piggy") and game.history.is_empty(), "A seal card marks a board card and confirms earlier operations")
+	game.ledger.savings[card] = 10.0
+	_check(game.apply_item(0, card) and card.has_seal("train") and not game.ledger.savings.has(card), "A new seal replaces the piggy and its savings")
+	_check(game.apply_item(0, card) and card.charges.battery == Seals.SEALS.battery.charges, "A battery starts its countdown")
 
 func _game(items: Array) -> RefCounted:
 	var game = Run.new()

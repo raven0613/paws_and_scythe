@@ -11,14 +11,17 @@ var ids: Array = []
 var forms: Dictionary = {}
 var settlements := 0
 var totals := {}
-# 本關開始時的整局累積，供 Copy Cat 從零計算本關的計量。
-var level_starts := {}
+# Copy Cat 開始變成目前這張貓牌時的整局累積，另以 deletions 記下當時的永久刪除數；
+# copied 為 Copy Cat 上一關變成的貓牌，連續變成同一張時沿用同一個起點，變成別張或維持原樣時重新起算。
+var form_starts := {}
+var copied := ""
 
 func select(selected: Array) -> bool:
 	if not Catalog.valid_selection(selected):
 		return false
 	totals = _zero()
-	level_starts = _zero()
+	form_starts = _zero()
+	copied = ""
 	ids = selected.duplicate()
 	forms = {}
 	settlements = 0
@@ -39,6 +42,8 @@ func remove(id: String) -> bool:
 		return false
 	ids.erase(id)
 	forms.erase(id)
+	if Catalog.CARDS[id].get("rules", {}).has("copy"):
+		copied = ""
 	return true
 
 func can_reorder(ordered: Array) -> bool:
@@ -54,10 +59,15 @@ func reorder(ordered: Array) -> bool:
 	ids = ordered.duplicate()
 	return true
 
-func begin_level() -> void:
+# deletions 為本關開始時本局已確認的永久刪除數。
+func begin_level(deletions: int) -> void:
 	settlements = 0
-	level_starts = totals.duplicate()
 	forms = Forms.assign(ids)
+	var form: String = "" if forms.is_empty() else forms.values()[0]
+	if form.is_empty() or form != copied:
+		form_starts = totals.duplicate()
+		form_starts.deletions = deletions
+	copied = form
 
 func finish_level() -> void:
 	forms = {}

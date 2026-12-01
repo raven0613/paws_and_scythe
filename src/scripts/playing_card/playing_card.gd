@@ -67,10 +67,10 @@ func _hover_content() -> Array:
 	var lines: Array[String] = []
 	if not card.material.is_empty():
 		lines.append(Config.MARK_TEXT % [Materials.MATERIALS[card.material].name, Materials.summary(card.material)])
-	if not card.seal.is_empty():
-		lines.append(Config.MARK_TEXT % [Seals.SEALS[card.seal].name, Seals.summary(card.seal)])
+	for id in card.seals:
+		lines.append(Config.MARK_TEXT % [Seals.SEALS[id].name, Seals.summary(id)])
 	if card.seal_rule("burns", false):
-		lines.append(Config.CHARGES_TEXT % card.charges)
+		lines.append(Config.CHARGES_TEXT % card.charges[card.seal_with("burns")])
 	if card.spent():
 		lines.append(Config.SPENT_TEXT)
 	elif card.seal_rule("absorbs", false):

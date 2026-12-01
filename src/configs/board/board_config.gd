@@ -5,6 +5,8 @@ const INITIAL_CELL = Vector2i.ZERO
 const NEIGHBORS: Array[Vector2i] = [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]
 const CARD_SIZE = Vector2(73, 92)
 const CARD_GAP = Vector2(4, 4)
+# 被壓住的幽靈相對格子的位移，從上方的牌後面露出一角。
+const BURIED_OFFSET = Vector2(-6, -6)
 const CELL_STEP = CARD_SIZE + CARD_GAP
 const VIEW_PADDING = 12.0
 const DEFAULT_ZOOM = 1.0

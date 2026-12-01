@@ -70,25 +70,25 @@ func _test_box_operations() -> void:
 func _test_piggy_saving() -> void:
 	var game := _game()
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
-	game.board[Vector2i.ZERO].seal = "piggy"
-	game.board[Vector2i.RIGHT].seal = "golden_piggy"
+	game.board[Vector2i.ZERO].stamp("piggy")
+	game.board[Vector2i.RIGHT].stamp("golden_piggy")
 	var earned: float = game.preview().total
 	game.settle()
-	_check(is_equal_approx(game.savings[game.board[Vector2i.ZERO]], earned * Seals.SEALS.piggy.saving), "A piggy saves its share")
-	_check(is_equal_approx(game.savings[game.board[Vector2i.RIGHT]], earned * Seals.SEALS.golden_piggy.saving), "A golden piggy saves its larger share")
+	_check(is_equal_approx(game.ledger.savings[game.board[Vector2i.ZERO]], earned * Seals.SEALS.piggy.saving), "A piggy saves its share")
+	_check(is_equal_approx(game.ledger.savings[game.board[Vector2i.RIGHT]], earned * Seals.SEALS.golden_piggy.saving), "A golden piggy saves its larger share")
 
 # 去除撲滿時釋放儲存的分數，撤銷挖牌時收回；下一次結算在所有倍率之後入帳，不算 Combo，也不受王牌貓影響。
 func _test_piggy_release() -> void:
 	var game := _game(["champion"])
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	var piggy: Card = game.board[Vector2i.ZERO]
-	piggy.seal = "piggy"
+	piggy.stamp("piggy")
 	game.settle()
-	var saved: float = game.savings[piggy]
+	var saved: float = game.ledger.savings[piggy]
 	game.score = Rules.DIG_COST
 	game.dig(Vector2i.ZERO)
-	_check(game.releases.size() == 1 and is_equal_approx(game.releases[0].amount, saved) and not game.savings.has(piggy), "Removal releases the savings")
-	_check(game.undo() and game.releases.is_empty() and is_equal_approx(game.savings[piggy], saved), "Undo returns the savings")
+	_check(game.ledger.releases.size() == 1 and is_equal_approx(game.ledger.releases[0].amount, saved) and not game.ledger.savings.has(piggy), "Removal releases the savings")
+	_check(game.undo() and game.ledger.releases.is_empty() and is_equal_approx(game.ledger.savings[piggy], saved), "Undo returns the savings")
 	game.dig(Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i(2, 0))
 	game.place(game.hand[0], Vector2i(3, 0))
@@ -99,12 +99,12 @@ func _test_piggy_release() -> void:
 	_check(preview.combo == preview.groups.filter(func(group): return group.scoring).size(), "Releases do not count as combos")
 	var before: float = game.score
 	game.settle()
-	_check(is_equal_approx(game.score, before + preview.total) and game.releases.is_empty(), "The next settlement credits the release once")
+	_check(is_equal_approx(game.score, before + preview.total) and game.ledger.releases.is_empty(), "The next settlement credits the release once")
 	game.score = game.target()
 	game.place(game.hand[0], Vector2i(4, 0))
 	game.settle()
 	game.advance()
-	_check(game.savings.is_empty() and game.releases.is_empty(), "A new level starts without savings")
+	_check(game.ledger.savings.is_empty() and game.ledger.releases.is_empty(), "A new level starts without savings")
 
 # 金礦每次參與得分累積金錢，影子讓它累積兩次，達上限後停止；從場上去除時立即入帳，撤銷時退回，換關時清空。
 func _test_gold() -> void:
@@ -113,26 +113,26 @@ func _test_gold() -> void:
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	var gold: Card = game.board[Vector2i.ZERO]
 	gold.material = "gold"
-	gold.set_seal("shadow")
+	gold.stamp("shadow")
 	var mine: int = Materials.MATERIALS.gold.mine
 	var cap: int = Materials.MATERIALS.gold.mine_cap
 	game.settle()
-	_check(game.nuggets[gold] == mine * 2, "A shadowed gold mine collects twice")
-	game.nuggets[gold] = cap - 1
+	_check(game.ledger.nuggets[gold] == mine * 2, "A shadowed gold mine collects twice")
+	game.ledger.nuggets[gold] = cap - 1
 	game.place(game.hand[0], Vector2i(-1, 0))
 	game.settle()
-	_check(game.nuggets[gold] == cap, "Gold stops at its cap")
+	_check(game.ledger.nuggets[gold] == cap, "Gold stops at its cap")
 	var money: int = game.money
 	game.score = Rules.DIG_COST
 	game.dig(Vector2i.ZERO)
-	_check(game.money == money + cap and not game.nuggets.has(gold), "Removing a gold mine pays at once")
-	_check(game.undo() and game.money == money and game.nuggets[gold] == cap, "Undo returns the payout")
+	_check(game.money == money + cap and not game.ledger.nuggets.has(gold), "Removing a gold mine pays at once")
+	_check(game.undo() and game.money == money and game.ledger.nuggets[gold] == cap, "Undo returns the payout")
 	game.level = 1
 	game.score = game.target()
 	game.place(game.hand[0], Vector2i(-2, 0))
 	game.settle()
 	game.advance()
-	_check(game.nuggets.is_empty(), "A new level starts without gold")
+	_check(game.ledger.nuggets.is_empty(), "A new level starts without gold")
 
 func _game(cats: Array = []) -> RefCounted:
 	var game = Run.new()

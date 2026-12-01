@@ -5,6 +5,7 @@ extends RefCounted
 # 影子讓本牌在每一組再計分一次，包含牌的分數、收到的加分與本牌材質的倍率。
 # 倍率：鎖鏈與電池依該組內的張數，列車依該組所在整條橫列（橫向牌型）或直行（直向牌型）上的枚數，包含被空格隔開的段落；
 # 同種的倍率先相加，不同種再相乘。
+const Seals = preload("res://src/configs/card_marks/seal_catalog.gd")
 const NEIGHBORS = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 # 本牌每次計分提供的分數：牌的分數加上本牌材質與相鄰印章的加分。
@@ -13,8 +14,10 @@ static func card_value(board: Dictionary, cell: Vector2i) -> int:
 	var value: int = card.score() + card.material_rule("card_add", 0)
 	for direction in NEIGHBORS:
 		var source: RefCounted = board.get(cell + direction)
-		if source != null and source.seal_rule("sides", []).has(-direction):
-			value += source.seal_rule("side_bonus", 0)
+		if source != null:
+			for id in source.seals:
+				if Seals.SEALS[id].get("sides", []).has(-direction):
+					value += Seals.SEALS[id].side_bonus
 	return value
 
 # 本牌在每組牌型與高牌保底分計分的次數。
@@ -39,12 +42,14 @@ static func apply(group: Dictionary, board: Dictionary) -> void:
 		points += card.score()
 		value += card_value(board, cell) * count
 		_add(materials, card.material, card.material_rule("group_bonus", 0.0) * count)
-		_add(seals, card.seal, card.seal_rule("group_bonus", 0.0) * count)
+		for id in card.seals:
+			_add(seals, id, Seals.SEALS[id].get("group_bonus", 0.0) * count)
 	var origin: Vector2i = group.cells[0]
 	for cell in board:
 		var on_line: bool = cell.y == origin.y if group.direction == Vector2i.RIGHT else cell.x == origin.x
 		if on_line:
-			_add(seals, board[cell].seal, board[cell].seal_rule("line_bonus", 0.0))
+			for id in board[cell].seals:
+				_add(seals, id, Seals.SEALS[id].get("line_bonus", 0.0))
 	group.points = points
 	group.mark_add = value - points
 	group.base_score = group.score + group.mark_add

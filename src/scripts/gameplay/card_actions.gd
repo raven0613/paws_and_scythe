@@ -7,6 +7,7 @@ signal finished(deal: bool)
 signal selection_changed
 
 const TargetMode = preload("res://src/scripts/gameplay/target_mode.gd")
+const UI = preload("res://src/configs/gameplay/gameplay_ui_config.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 
 var targets := TargetMode.new()
@@ -35,9 +36,13 @@ func request(view: Control, feedback: bool) -> void:
 	if _game.hand.has(view.card):
 		_hand.select_card(view)
 		return
+	var cell: Vector2i = _game.board.find_key(view.card)
+	var tracer: RefCounted = _tracer()
+	if not feedback and not targets.is_active() and tracer != null and _game.can_trace(tracer, cell):
+		await _trace(tracer, view)
+		return
 	if feedback or not targets.allows(_game, view.card):
 		return
-	var cell: Vector2i = _game.board.find_key(view.card)
 	if targets.kind == &"remove":
 		var money: int = _game.money
 		if _game.dig(cell):
@@ -76,13 +81,18 @@ func refresh_views(active: bool) -> void:
 		var on_board: bool = _game.board.values().has(card)
 		view.dimmed = targets.is_active() and not allowed and not (targets.picks_cell(_game) and on_board)
 		view.description_text = targets.hint(_game, card) if allowed else ""
+	var tracer: RefCounted = _tracer()
 	for cell in _game.board:
-		_views[_game.board[cell]].selection_enabled = active and targets.allows(_game, _game.board[cell])
+		var view: Control = _views[_game.board[cell]]
+		var traceable: bool = not targets.is_active() and tracer != null and _game.can_trace(tracer, cell)
+		view.selection_enabled = active and (targets.allows(_game, _game.board[cell]) or traceable)
+		if traceable:
+			view.description_text = UI.TRACE_HINT
 	for card in _views:
 		var box := -1
 		if card.free_operation() and _game.board.values().has(card):
 			box = 1 if _game.free_ready(card) else 0
-		_views[card].set_status(_game.savings.get(card, 0.0), _game.nuggets.get(card, 0), box)
+		_views[card].set_status(_game.ledger.savings.get(card, 0.0), _game.ledger.nuggets.get(card, 0), box)
 
 # 轉換牌與目標一起消失或生效：永久刪除的牌抬起後旋轉縮小，炸藥包去除的牌沿挖牌的拋物線退場，磁鐵牌飛回手牌，
 # 蓋上材質或印章的牌彈跳一次；回收桶的收入與金礦的金錢從牌飛向金錢。作用於手牌時接著補牌。
@@ -124,3 +134,20 @@ func _leave_board(views: Array) -> void:
 # 金錢增加時，金幣從來源牌飛向金錢。
 func _collect(source: Control, before: int) -> void:
 	_economy.collect_from(source, _game.money - before)
+
+# 恰好選取一張描圖紙時，場上的牌可以點選來描圖。
+func _tracer() -> RefCounted:
+	var selected: Array = _hand.get_selected_cards()
+	return selected[0] if selected.size() == 1 and selected[0].material_rule("traces", false) else null
+
+# 描圖紙飛到目標牌上換成對方的點數與花色，再飛回手牌原本的槽位。
+func _trace(card: RefCounted, target: Control) -> void:
+	var view: Control = _views[card]
+	if not _game.trace(card, _game.board.find_key(target.card)):
+		return
+	started.emit()
+	_hand.clear_selection()
+	await _animator.play_place(view, target.get_global_transform_with_canvas())
+	view.set_card(card)
+	await _animator.play_place(view, _hand.card_destination(_game.hand.find(card)), true)
+	finished.emit(false)

@@ -27,6 +27,8 @@ var _drop_target: Variant = null
 var _rings := 0
 # 起始格是否開放：空盤面，或新一關場上只有錨牌、還沒放下本關的牌時。
 var _start := false
+# 選取或拖曳的牌可以疊放上去的幽靈所在格，以待放格顯示在幽靈上方。
+var _coverable: Array[Vector2i] = []
 
 func _ready() -> void:
 	_camera = Camera.new()
@@ -47,7 +49,7 @@ func card_at(cell: Vector2i) -> Control:
 	return _cards[cell]
 
 func can_place(cell: Vector2i) -> bool:
-	return Rules.can_place(get_occupied_cells(), cell, _rings, _start)
+	return _coverable.has(cell) or Rules.can_place(get_occupied_cells(), cell, _rings, _start)
 
 func set_rings(rings: int) -> void:
 	if rings != _rings:
@@ -58,6 +60,21 @@ func set_start(open: bool) -> void:
 	if open != _start:
 		_start = open
 		_refresh_placements()
+
+func set_coverable(cells: Array[Vector2i]) -> void:
+	if cells != _coverable:
+		_coverable = cells
+		_refresh_placements()
+
+# 被壓住的幽靈放在牌下方的圖層，依 BURIED_OFFSET 錯開露出一角，不接受點選。
+func show_buried(views: Dictionary) -> void:
+	for cell in views:
+		var card: Control = views[cell]
+		if card.get_parent() != $content/buried:
+			card.reparent($content/buried, false)
+		card.selected = false
+		card.position = Layout.cell_position(cell) + Config.BURIED_OFFSET
+		card.visible = true
 
 func card_destination(cell: Vector2i) -> Transform2D:
 	return $content/cards.get_global_transform_with_canvas() * Transform2D(0.0, Layout.cell_position(cell))
@@ -187,6 +204,7 @@ func tap_at(point: Vector2) -> void:
 
 func _refresh_placements() -> void:
 	var cells := Rules.get_placements(get_occupied_cells(), _rings, _start)
+	cells.append_array(_coverable)
 	for cell in _placements.keys():
 		if not cells.has(cell):
 			_placements[cell].retire()

@@ -29,8 +29,9 @@ func _init() -> void:
 				board[cell] = card
 		var marks: Dictionary = fixture.get("marks", {})
 		for cell in marks:
-			board[cell].material = marks[cell].get("material", "")
-			board[cell].set_seal(marks[cell].get("seal", ""))
+			board[cell].set_material(marks[cell].get("material", ""))
+			if marks[cell].has("seal"):
+				board[cell].stamp(marks[cell].seal)
 		var forms := Forms.assign(fixture.cats)
 		assert(board.size() <= Modifiers.board_limit(fixture.cats, forms))
 		var state: Dictionary = fixture.get("state", {}).duplicate()

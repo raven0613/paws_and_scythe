@@ -25,8 +25,6 @@ var hand_bonuses: Dictionary = Config.HAND_BONUSES
 # 最近一次過關的獎勵明細，過關時立即入帳，進入下一關時清空。
 var reward: Dictionary = {}
 var level := 1
-# 本關開始時整副牌的張數，供 Copy Cat 從零計算本關的永久刪除。
-var level_deck := Config.DECK_SIZE
 
 func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "human", selected_items: Array = []) -> void:
 	transaction_started.emit("start", {"mode": mode})
@@ -48,9 +46,8 @@ func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "huma
 	transaction_completed.emit()
 
 func _begin_level() -> void:
-	cats.begin_level()
+	cats.begin_level(Config.DECK_SIZE - deck.cards.size())
 	_reset_level()
-	level_deck = deck.cards.size()
 	deck.shuffle_all(board.values())
 	last_draw.clear()
 	hand = _draw(hand_limit)
@@ -63,21 +60,21 @@ func board_limit() -> int:
 	return CatRules.board_limit(cats.ids, cats.forms)
 
 # 待確認的操作、累積計量與永久刪除也計入；整副牌只會因永久刪除而減少，因此本局的永久刪除數等於整副牌比標準牌庫少的張數。
-# 整局累積的計量另以 level_ 開頭列出本關的部分。
+# 整局累積的計量另以 copied_ 開頭列出 Copy Cat 從開始變成目前這張貓牌起的部分。
 func cat_state() -> Dictionary:
 	var remaining: int = deck.cards.size() - pending_deletions()
 	var state := {
 		"hand_count": hand.size(), "settlements": cats.settlements,
 		"swaps": operation_count("swap"), "digs": operation_count("dig"),
 		"discards_used": Config.DISCARDS - discards_left, "discards_left": discards_left,
-		"deletions": Config.DECK_SIZE - remaining, "level_deletions": level_deck - remaining,
+		"deletions": Config.DECK_SIZE - remaining, "copied_deletions": Config.DECK_SIZE - remaining - cats.form_starts.deletions,
 		"missing_cards": Config.DECK_SIZE - remaining,
 		"forms": cats.forms.duplicate(),
 	}
 	var gains := _pending_gains()
 	for key in gains:
 		state[key] = cats.totals[key] + gains[key]
-		state["level_" + key] = cats.totals[key] - cats.level_starts[key] + gains[key]
+		state["copied_" + key] = cats.totals[key] - cats.form_starts[key] + gains[key]
 	return state
 
 # intact_settlements 依目前盤面與上次結算的牌型判定本次結算是否成立，high_triggers 為本次觸發高牌保底分的牌數。
@@ -118,7 +115,7 @@ func _evaluate(layout: Dictionary) -> Dictionary:
 	return Scoring.evaluate(layout, CatRules.high_sources(cats.ids, cats.forms, layout, played), CatRules.extended_min(cats.ids, cats.forms), hand_bonuses, memory, CatRules.aging(cats.ids, cats.forms))
 
 func preview() -> Dictionary:
-	return PiggyBank.credit(CatResolver.resolve(_evaluate(board), board, cats.ids, cat_state()), releases)
+	return PiggyBank.credit(CatResolver.resolve(_evaluate(board), board, cats.ids, cat_state()), ledger.releases)
 
 # 結算入帳後，場上的撲滿依扣除撲滿釋放後的本次得分儲存，確認本次的操作，記下這次的牌型，再套用結算後的材質與印章效果。
 func settle(snapshot: Dictionary = {}) -> Dictionary:
@@ -130,8 +127,8 @@ func settle(snapshot: Dictionary = {}) -> Dictionary:
 	cats.commit(_pending_gains())
 	score += result.total
 	turns_left -= 1
-	_save(result.total - PiggyBank.released(result))
-	releases.clear()
+	ledger.save(board.values(), result.total - PiggyBank.released(result))
+	ledger.releases.clear()
 	_confirm_history()
 	memory.record(result, board)
 	_apply_aftermath(result)
@@ -145,7 +142,7 @@ func settle(snapshot: Dictionary = {}) -> Dictionary:
 		if hand.is_empty():
 			_lose("牌庫耗盡，已無可出的手牌")
 		# 每次結算至少要出一張牌；手牌都放不下又無法挖牌時無法再結算。
-		elif not hand.any(has_room) and not can_dig():
+		elif not hand.any(has_spot) and not can_dig():
 			_lose("場上已滿且無法挖牌")
 	transaction_completed.emit()
 	return result
@@ -315,7 +312,7 @@ func can_apply_item(index: int, target: Variant) -> bool:
 # 已有相同材質或印章的牌不能再蓋；場上的紙箱換成計入容量的材質時，場上需要有空位。
 func _can_mark(definition: Dictionary, card: Card) -> bool:
 	if definition.has("seal"):
-		return card.seal != definition.seal
+		return not card.has_seal(definition.seal)
 	if card.material == definition.material:
 		return false
 	var counted: bool = not Materials.MATERIALS[definition.material].get("uncounted", false)
@@ -347,11 +344,10 @@ func apply_item(index: int, target: Variant) -> bool:
 	if definition.target == "board" or definition.target == "cell" or board.values().has(target):
 		_confirm_history()
 	if definition.has("material"):
-		nuggets.erase(target)
-		target.material = definition.material
+		ledger.drop_material(target)
+		ledger.drop_seals(target, target.set_material(definition.material))
 	elif definition.has("seal"):
-		savings.erase(target)
-		target.set_seal(definition.seal)
+		ledger.drop_seals(target, target.stamp(definition.seal))
 	else:
 		match item.id:
 			"scratch": _scratch(target)
