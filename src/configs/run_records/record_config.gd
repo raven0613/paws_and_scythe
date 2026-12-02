@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCHEMA_VERSION = 9
+const SCHEMA_VERSION = 10
 const INLINE_JSON_WIDTH = 135
 const DIRECTORY = "user://run_records"
 const EXPORT_LABEL = "匯出本場 JSON"
@@ -14,6 +14,8 @@ const RULE_SCRIPTS = {
 	"materials": preload("res://src/configs/card_marks/material_catalog.gd"),
 	"seals": preload("res://src/configs/card_marks/seal_catalog.gd"),
 	"reward": preload("res://src/configs/level_reward/reward_config.gd"),
+	"preset_shapes": preload("res://src/configs/level_preset/preset_shape_catalog.gd"),
+	"preset_recipes": preload("res://src/configs/level_preset/preset_recipe_catalog.gd"),
 }
 
 # 由多份設定合併成的靜態卡池另外收錄，例如依批次合併的貓牌卡池。

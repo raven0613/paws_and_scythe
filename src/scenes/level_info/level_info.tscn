@@ -1,0 +1,63 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/scripts/level_info/level_info.gd" id="1_info"]
+[ext_resource type="Script" path="res://src/scripts/level_info/preset_legend.gd" id="2_legend"]
+
+[node name="level_info" type="Control"]
+editor_description = "等級資訊彈窗：點左上角關卡面板開啟，列出各牌型的達成分數、整局達成次數與之後兩關的預放位置；點面板外或關閉鈕收起。"
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_info")
+
+[node name="shade" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="panel" type="PanelContainer" parent="center"]
+layout_mode = 2
+
+[node name="margin" type="MarginContainer" parent="center/panel"]
+layout_mode = 2
+
+[node name="content" type="VBoxContainer" parent="center/panel/margin"]
+layout_mode = 2
+
+[node name="title" type="Label" parent="center/panel/margin/content"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="table" type="GridContainer" parent="center/panel/margin/content"]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="previews" type="HBoxContainer" parent="center/panel/margin/content"]
+layout_mode = 2
+alignment = 1
+
+[node name="legend" type="HBoxContainer" parent="center/panel/margin/content"]
+layout_mode = 2
+script = ExtResource("2_legend")
+
+[node name="close" type="Button" parent="center/panel/margin/content"]
+custom_minimum_size = Vector2(120, 34)
+layout_mode = 2
+size_flags_horizontal = 4

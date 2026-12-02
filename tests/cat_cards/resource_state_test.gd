@@ -5,6 +5,7 @@ const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 const Effects = preload("res://src/service/cat_cards/effect_rules.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -18,6 +19,7 @@ func _init() -> void:
 func _test_run_history() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	var confirmed := 0
 	for level in Rules.LEVEL_TARGETS.size():
 		# First level records history before the permanent-growth cat is equipped.
@@ -51,13 +53,16 @@ func _test_run_history() -> void:
 		if level < Rules.LEVEL_TARGETS.size() - 1:
 			_check(game.advance(), "Advance through the full run")
 			_check(game.cats.totals.operations == confirmed and game.cats.settlements == 0, "Permanent operations survive per-level reset")
+			Empty.clear(game)
 	_check(game.status == Run.Status.WON, "Full 21-level history ends in victory")
 	game.start(Rules.TEST_SEED, ["industry"])
+	Empty.clear(game)
 	_check(game.cats.totals.operations == 0 and not game.preview().events.any(func(e): return e.source == "industry"), "New run resets permanent growth")
 
 func _test_discards() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["discarding", "frugal"])
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	_check(game.discard(game.hand.slice(0, Rules.MAX_DISCARD)), "Discard up to the configured limit")
 	game.undo()
@@ -68,11 +73,13 @@ func _test_discards() -> void:
 	game.score = game.target()
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	_check(game.cat_state().discards_used == 0 and game.cat_state().discards_left == Rules.DISCARDS, "Discard growth and reserve reset each level")
 
 func _test_capacity() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["compact"])
+	Empty.clear(game)
 	game.level = Rules.LEVEL_TARGETS.size()
 	var limit: int = game.board_limit()
 	_fill_board(game, limit - 1)
@@ -85,6 +92,7 @@ func _test_capacity() -> void:
 	game.settle()
 	_check(game.status == Run.Status.LOST, "Full compact board of chained cards loses")
 	game.start(Rules.TEST_SEED, ["compact"])
+	Empty.clear(game)
 	_fill_board(game, game.board_limit())
 	game.score = game.target()
 	game.settle()
@@ -93,6 +101,7 @@ func _test_capacity() -> void:
 func _test_current_amounts() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["growth", "industry", "discarding", "frugal"])
+	Empty.clear(game)
 	var expected := {
 		"growth": Catalog.CARDS.growth.value,
 		"industry": 0.0,

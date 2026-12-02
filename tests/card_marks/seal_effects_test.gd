@@ -6,6 +6,7 @@ const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 # 測試盤面上的牌統一改成這個點數，讓相鄰的牌組成同點數牌型。
 const FIXTURE_RANK = 8
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -161,12 +162,14 @@ func _test_magnet() -> void:
 func _test_anchor() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(2, 0)])
 	var anchor: Card = game.board[Vector2i(2, 0)]
 	anchor.stamp("anchor")
 	game.score = game.target()
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	_check(game.board.size() == 1 and game.board[Vector2i(2, 0)] == anchor, "The anchor stays at its cell")
 	_check(not game.deck.draw_pile.has(anchor) and not game.hand.has(anchor), "The anchor stays out of the draw pile")
 	_check(game.can_place(game.hand[0], Vector2i.ZERO) and game.can_place(game.hand[0], Vector2i(3, 0)), "The first card goes on the start cell or next to the anchor")
@@ -178,12 +181,14 @@ func _test_anchor() -> void:
 	game.dig(Vector2i(3, 0))
 	_check(not game.can_place(game.hand[0], Vector2i.ZERO), "A board of anchors keeps the start cell closed")
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	_check(game.board.is_empty(), "A new run starts with an empty board")
 
 # 停在最後一關，結算不會過關。
 func _game() -> RefCounted:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	game.level = Rules.LEVEL_TARGETS.size()
 	return game
 

@@ -11,6 +11,7 @@ const Shop = preload("res://src/service/shop/shop_state.gd")
 const ItemMarket = preload("res://src/service/shop/item_market.gd")
 const Treats = preload("res://src/configs/treats/treat_catalog.gd")
 const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -39,6 +40,7 @@ func _test_actions() -> void:
 	var game = Run.new()
 	var log = Recorder.new(game)
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	var original: Array = log.document().initial_state.hand.duplicate()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
@@ -65,6 +67,7 @@ func _test_economy() -> void:
 	var game = Run.new()
 	var log = Recorder.new(game)
 	game.start(Rules.TEST_SEED, ["combo"], "test")
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.score = game.target()
 	game.settle()
@@ -77,6 +80,7 @@ func _test_economy() -> void:
 	game.money = game.shop.reroll_cost()
 	game.reroll()
 	game.advance()
+	Empty.clear(game)
 	var doc: Dictionary = log.document()
 	_check(doc.mode == "test", "Test runs are marked")
 	_check(doc.events.filter(func(e): return e.kind == "shop_open").size() == 1, "Initial shop inventory is recorded")
@@ -103,6 +107,7 @@ func _test_items() -> void:
 	var kept: Dictionary = market.item_offers[0]
 	var eaten: Dictionary = market.item_offers[1]
 	game.start(seed_value, [], "test", [kept])
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.score = game.target()
 	game.settle()
@@ -111,6 +116,7 @@ func _test_items() -> void:
 	game.buy_item(0, false)
 	game.buy_item(1, true)
 	game.advance()
+	Empty.clear(game)
 	game.use_item(0)
 	game.sell_item(0)
 	var doc: Dictionary = log.document()
@@ -137,6 +143,7 @@ func _test_conversions() -> void:
 	var game = Run.new()
 	var log = Recorder.new(game)
 	game.start(Rules.TEST_SEED, [], "test", [{"kind": "convert", "id": "scratch"}, {"kind": "convert", "id": "recycle"}])
+	Empty.clear(game)
 	var shredded: RefCounted = game.hand[0]
 	game.apply_item(0, shredded)
 	game.place(game.hand[0], Vector2i.ZERO)
@@ -162,6 +169,7 @@ func _test_effects() -> void:
 	var game = Run.new()
 	var log = Recorder.new(game)
 	game.start(Rules.TEST_SEED, ["matching", "copy"])
+	Empty.clear(game)
 	# A pair uses the same rank across two suits.
 	game.hand = [game.deck.cards[0], game.deck.cards[Rules.RANKS.size()]]
 	game.place(game.hand[0], Vector2i.ZERO)
@@ -195,8 +203,10 @@ func _test_lifecycle() -> void:
 	var archived: Array = []
 	log.archived.connect(func(doc): archived.append(doc))
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	var first: String = log.document().run_id
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	_check(archived.size() == 1 and archived[0].outcome == "restarted", "Restart preserves previous run")
 	_check(log.document().run_id != first, "Runs have distinct identities")
 	game.turns_left = 1
@@ -210,6 +220,7 @@ func _test_lifecycle() -> void:
 	var winner = Run.new()
 	var winning_log = Recorder.new(winner)
 	winner.start(Rules.TEST_SEED)
+	Empty.clear(winner)
 	winner.level = Rules.LEVEL_TARGETS.size()
 	winner.score = winner.target()
 	winner.place(winner.hand[0], Vector2i.ZERO)
@@ -222,7 +233,9 @@ func _test_observer() -> void:
 	var control = Run.new()
 	var log = Recorder.new(observed)
 	observed.start(Rules.TEST_SEED, ["combo", "compact"])
+	Empty.clear(observed)
 	control.start(Rules.TEST_SEED, ["combo", "compact"])
+	Empty.clear(control)
 	for game in [observed, control]:
 		game.discard(game.hand.slice(0, Rules.MAX_DISCARD))
 		game.place(game.hand[0], Vector2i.ZERO)
@@ -241,6 +254,7 @@ func _test_storage() -> void:
 	var game = Run.new()
 	var log = Recorder.new(game)
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	var directory: String = "/tmp/paws-record-tests-" + log.document().run_id
 	_check(Store.save(log.document(), directory) == OK, "Checkpoint can be saved")
 	game.place(game.hand[0], Vector2i.ZERO)

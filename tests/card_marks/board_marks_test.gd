@@ -7,6 +7,7 @@ const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 # 測試盤面上的牌統一改成這個點數，讓相鄰的牌組成同點數牌型。
 const FIXTURE_RANK = 8
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -103,6 +104,7 @@ func _test_piggy_release() -> void:
 	game.place(game.hand[0], Vector2i(4, 0))
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	_check(game.ledger.savings.is_empty() and game.ledger.releases.is_empty(), "A new level starts without savings")
 
 # 金礦每次參與得分累積金錢，影子讓它累積兩次，達上限後停止；從場上去除時立即入帳，撤銷時退回，換關時清空。
@@ -130,11 +132,13 @@ func _test_gold() -> void:
 	game.place(game.hand[0], Vector2i(-2, 0))
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	_check(game.ledger.nuggets.is_empty(), "A new level starts without gold")
 
 func _game(cats: Array = []) -> RefCounted:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, cats)
+	Empty.clear(game)
 	return game
 
 # 依序放下手牌的前幾張，再改成同點數，讓它們組成牌型。

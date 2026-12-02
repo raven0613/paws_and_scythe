@@ -1,6 +1,6 @@
 extends "res://src/service/gameplay/level_state.gd"
 
-# 整局流程：開局、每關開始、結算、過關與下一關，以及貓牌、商店、抽卡機與道具。一關之內的盤面與操作見 level_state.gd。
+# 整局流程：開局、每關開始的半成品預放、結算、過關與下一關，以及貓牌、商店、抽卡機與道具。一關之內的盤面與操作見 level_state.gd。
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
 const CatLoadout = preload("res://src/service/cat_cards/cat_loadout.gd")
 const CatRules = preload("res://src/service/cat_cards/rule_modifiers.gd")
@@ -16,12 +16,20 @@ const TreatRules = preload("res://src/service/treats/treat_rules.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
 const Materials = preload("res://src/configs/card_marks/material_catalog.gd")
+const PresetShapes = preload("res://src/service/level_preset/preset_shapes.gd")
+const ShapeCatalog = preload("res://src/configs/level_preset/preset_shape_catalog.gd")
+const Presets = preload("res://src/service/level_preset/preset_planner.gd")
 
 var cats = CatLoadout.new()
 var shop = Shop.new()
 # 轉換牌區持有的道具依取得順序排列，各牌型目前的達成分數由貓點心提高；兩者跨關保留，重新開始時重置。
 var items: Array = []
 var hand_bonuses: Dictionary = Config.HAND_BONUSES
+# 整局各牌型的達成次數：每次結算每一組得分牌型加一次，重新開始時歸零。
+var hand_counts: Dictionary = {}
+# 本關與之後 LOOKAHEAD 關的開局形狀，第一項為本關，每項為 {"shape", "cells"}；preset_recipe 為本關預放的半成品。
+var layouts: Array = []
+var preset_recipe := ""
 # 最近一次過關的獎勵明細，過關時立即入帳，進入下一關時清空。
 var reward: Dictionary = {}
 var level := 1
@@ -40,8 +48,12 @@ func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "huma
 	money = Config.STARTING_MONEY
 	items = selected_items.map(func(item: Dictionary): return item.duplicate())
 	hand_bonuses = Config.HAND_BONUSES
+	hand_counts = {}
 	board.clear()
 	deck.build()
+	layouts.clear()
+	for index in mini(ShapeCatalog.LOOKAHEAD + 1, Config.LEVEL_TARGETS.size()):
+		layouts.append(PresetShapes.roll(deck.rng))
 	_begin_level()
 	transaction_completed.emit()
 
@@ -50,8 +62,22 @@ func _begin_level() -> void:
 	_reset_level()
 	deck.shuffle_all(board.values())
 	last_draw.clear()
+	_lay_presets()
 	hand = _draw(hand_limit)
 	reward = {}
+
+# 開局半成品從抽牌堆挑牌放上本關形狀，依序記入 last_draw 供發牌演出，cell 為放上的格子。
+# 張數不超過場上剩餘容量，並保留補滿手牌需要的張數。
+func _lay_presets() -> void:
+	var count := mini(board_limit() - board_count(), deck.draw_pile.size() - hand_limit)
+	var plan := Presets.plan(layouts[0].cells, board, deck.draw_pile, maxi(count, 0), deck.rng, CatRules.extended_min(cats.ids, cats.forms))
+	preset_recipe = plan.recipe
+	for cell in plan.cards:
+		var card: Card = plan.cards[cell]
+		deck.draw_pile.erase(card)
+		board[cell] = card
+		presets.append(cell)
+		last_draw.append({"card": card, "remaining": deck.draw_pile.size(), "cell": cell})
 
 func target() -> int:
 	return Config.LEVEL_TARGETS[level - 1]
@@ -117,7 +143,8 @@ func _evaluate(layout: Dictionary) -> Dictionary:
 func preview() -> Dictionary:
 	return PiggyBank.credit(CatResolver.resolve(_evaluate(board), board, cats.ids, cat_state()), ledger.releases)
 
-# 結算入帳後，場上的撲滿依扣除撲滿釋放後的本次得分儲存，確認本次的操作，記下這次的牌型，再套用結算後的材質與印章效果。
+# 結算入帳後累計各得分牌型的達成次數，場上的撲滿依扣除撲滿釋放後的本次得分儲存，確認本次的操作，記下這次的牌型，
+# 再套用結算後的材質與印章效果。
 func settle(snapshot: Dictionary = {}) -> Dictionary:
 	if not can_settle():
 		return {}
@@ -126,6 +153,9 @@ func settle(snapshot: Dictionary = {}) -> Dictionary:
 	transaction_started.emit("settle", {"result": result})
 	cats.commit(_pending_gains())
 	score += result.total
+	for group in result.groups:
+		if group.scoring:
+			hand_counts[group.kind] = hand_counts.get(group.kind, 0) + 1
 	turns_left -= 1
 	ledger.save(board.values(), result.total - PiggyBank.released(result))
 	ledger.releases.clear()
@@ -163,6 +193,9 @@ func advance() -> bool:
 		return false
 	transaction_started.emit("advance", {})
 	level += 1
+	layouts.pop_front()
+	if level + ShapeCatalog.LOOKAHEAD <= Config.LEVEL_TARGETS.size():
+		layouts.append(PresetShapes.roll(deck.rng))
 	_begin_level()
 	transaction_completed.emit()
 	return true

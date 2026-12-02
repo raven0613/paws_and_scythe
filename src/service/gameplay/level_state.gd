@@ -22,6 +22,8 @@ var hand: Array = []
 var board: Dictionary = {}
 # 被疊放壓住的幽靈依格子記錄；被壓住的牌不在場上，上方的牌離開時浮上來。
 var buried: Dictionary = {}
+# 本關開局預放半成品的格子，預放牌是一般的場上牌，不算本次出牌。
+var presets: Array[Vector2i] = []
 var played: Array = []
 var history: Array[Dictionary] = []
 var score := 0.0
@@ -91,9 +93,10 @@ func has_spot(card: Card) -> bool:
 func coverable(cell: Vector2i) -> bool:
 	return board.has(cell) and board[cell].material_rule("coverable", false) and not buried.has(cell)
 
-# 本關還沒有放下牌時起始格開放，場上的錨牌旁同樣可以放；放下第一張後起始格收起，撤銷回到最前面時重新開放。
+# 本關沒有預放牌、也還沒有放下牌時起始格開放，場上的錨牌旁同樣可以放；放下第一張後起始格收起，撤銷回到最前面時重新開放。
+# 有預放牌時從預放牌與錨牌旁開始放。
 func start_open() -> bool:
-	return level_places == 0
+	return level_places == 0 and presets.is_empty()
 
 # 放下還有次數的黑洞時吸收四周的牌；被吸收的牌與挖牌一樣待確認，撤銷放牌時回到原格。
 # 疊放在幽靈上時 covered 為被壓住的幽靈，撤銷時浮上來。
@@ -432,14 +435,22 @@ func _apply_aftermath(result: Dictionary) -> void:
 	for cell in buried.keys():
 		_surface(cell)
 
-# 每關開始時清空盤面與本關的分數、額度、撲滿、金礦、牌型記憶與操作紀錄；錨牌留在原座標。
-func _reset_level() -> void:
-	var anchored := {}
+# 蓋有錨的牌所在格，這些牌在關卡結束時留在原座標。
+func anchored_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
 	for cell in board:
 		if board[cell].seal_rule("anchored", false):
-			anchored[cell] = board[cell]
+			cells.append(cell)
+	return cells
+
+# 每關開始時清空盤面與本關的分數、額度、撲滿、金礦、牌型記憶、預放紀錄與操作紀錄；錨牌留在原座標。
+func _reset_level() -> void:
+	var anchored := {}
+	for cell in anchored_cells():
+		anchored[cell] = board[cell]
 	board = anchored
 	buried.clear()
+	presets.clear()
 	ledger.clear()
 	memory.clear()
 	razed_cards.clear()

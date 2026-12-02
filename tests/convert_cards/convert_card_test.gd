@@ -9,6 +9,7 @@ const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 const ItemMarket = preload("res://src/service/shop/item_market.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 var scratch := {"kind": "convert", "id": "scratch"}
 var recycle := {"kind": "convert", "id": "recycle"}
@@ -52,9 +53,11 @@ func _test_persistent_deck() -> void:
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	var held: Array = game.hand + game.deck.draw_pile
 	_check(held.size() == Rules.DECK_SIZE - 1 and not held.has(deleted), "The next level shuffles the remaining deck")
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	_check(game.deck.cards.size() == Rules.DECK_SIZE, "A new run rebuilds the standard deck")
 
 # 貓抓板：永久刪除手牌並在原槽位補抽，無法撤銷，前面的放牌照常可以撤銷。
@@ -177,6 +180,7 @@ func _test_seal_stamp() -> void:
 func _game(items: Array) -> RefCounted:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, [], "human", items)
+	Empty.clear(game)
 	return game
 
 func _check(ok: bool, message: String) -> void:

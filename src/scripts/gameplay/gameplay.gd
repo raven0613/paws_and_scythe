@@ -7,6 +7,7 @@ const ComboEntries = preload("res://src/scripts/gameplay/combo_entries.gd")
 const CardScene = preload("res://src/scenes/playing_card.tscn")
 const Dealer = preload("res://src/scripts/hand_area/hand_dealer.gd")
 const TestPicker = preload("res://src/scenes/test_entry/test_picker.tscn")
+const LevelInfo = preload("res://src/scenes/level_info/level_info.tscn")
 const Presenter = preload("res://src/scripts/gameplay/settlement_presenter.gd")
 const GroupPresenter = preload("res://src/scripts/gameplay/group_feedback_presenter.gd")
 const CardAnimator = preload("res://src/scripts/playing_card/card_action_animator.gd")
@@ -37,6 +38,7 @@ var _busy := false
 var _hand_open := false
 var _preview: Dictionary = {}
 var _picker: Control
+var _level_info: Control
 var _settlement_snapshot: Dictionary = {}
 
 func _ready() -> void:
@@ -86,7 +88,7 @@ func _ready() -> void:
 	$cat_card_area.order_changed.connect(_on_cat_order_changed)
 	add_child(_coins)
 	add_child(_economy)
-	_economy.setup(game, $level_reward, $shop, $cat_card_area, $convert_card_area, $resources_display, _coins)
+	_economy.setup(game, $level_reward, $shop, $cat_card_area, $convert_card_area, $resources_display, _coins, $level_board)
 	_economy.loadout_changed.connect(_refresh)
 	_economy.busy_changed.connect(_on_economy_busy)
 	_economy.next_level_requested.connect(_next_level)
@@ -99,7 +101,11 @@ func _ready() -> void:
 	_picker = TestPicker.instantiate()
 	add_child(_picker)
 	_picker.confirmed.connect(_start_test_run)
-	_picker.cancelled.connect(_close_picker)
+	_picker.cancelled.connect(_close_overlay)
+	_level_info = LevelInfo.instantiate()
+	add_child(_level_info)
+	_level_info.closed.connect(_close_overlay)
+	$level_board.pressed.connect(_open_level_info)
 	$test_entry.visible = TestEntry.SHOW_TEST_ENTRY
 	$test_entry.text = TestEntry.BUTTON_TEXT
 	BoxStyle.apply_button($test_entry, TestEntry.BUTTON_FONT_SIZE)
@@ -112,7 +118,14 @@ func _open_picker() -> void:
 	_update_input()
 	_picker.open(game.cats.ids, game.items)
 
-func _close_picker() -> void:
+# 操作階段與商店期間點關卡面板開啟等級資訊，開啟期間暫停其他操作。
+func _open_level_info() -> void:
+	_busy = true
+	_update_input()
+	_level_info.open(game)
+
+# 測試入口取消或等級資訊收起後恢復操作。
+func _close_overlay() -> void:
 	_busy = false
 	_update_input()
 
@@ -142,12 +155,13 @@ func _start_run(selected_cats: Array = [], selected_items: Array = [], mode: Str
 	_refresh_and_deal()
 	$board.reset_view()
 
+# 先清除選取再換關，新關卡的預放牌與手牌在刷新時建立畫面。
 func _next_level() -> void:
+	_clear_selection()
 	if game.advance():
 		_card_animator.clear_paths()
 		_busy = true
 		$level_board.reset_score(game.score)
-		_clear_selection()
 		$gameplay_hud.hide_outcome()
 		$combo.clear_results()
 		_refresh_and_deal()
@@ -382,6 +396,7 @@ func _update_input() -> void:
 	$convert_card_area.set_interaction_enabled(trading)
 	$shop.set_interaction_enabled(trading)
 	$test_entry.disabled = not active
+	$level_board.set_pressable(trading)
 	var targets: RefCounted = _actions.targets
 	if not targets.is_valid(game):
 		targets.clear()

@@ -1,5 +1,6 @@
 extends Node
 
+# 逐張發牌：卡牌從牌庫圖示長大，再飛向已排好的位置，也就是手牌槽位或開局預放的格子。
 signal completed
 signal card_emitted(remaining: int)
 

@@ -9,6 +9,7 @@ const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
 const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
 const Loadout = preload("res://src/service/cat_cards/cat_loadout.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -88,6 +89,7 @@ func _test_loadout() -> void:
 func _test_level_cycle() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["matching", "copy"])
+	Empty.clear(game)
 	_check(game.cat_state().forms == {"copy": "matching"}, "A run starts with Copy Cat transformed")
 	game.hand = [Card.new(1, 0), Card.new(1, 1)]
 	game.place(game.hand[0], Vector2i.ZERO)
@@ -100,18 +102,21 @@ func _test_level_cycle() -> void:
 	_check(game.status == Run.Status.LEVEL_CLEARED and game.cat_state().forms.is_empty(), "Clearing a level reverts Copy Cat")
 	game.reorder_cats(["copy", "matching"])
 	game.advance()
+	Empty.clear(game)
 	_check(game.cat_state().forms.is_empty(), "Copy Cat moved to the first position stays unchanged")
 	game.score = game.target()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()
 	game.reorder_cats(["matching", "copy"])
 	game.advance()
+	Empty.clear(game)
 	_check(game.cat_state().forms == {"copy": "matching"}, "The next level copies the previous cat again")
 
 # Copy Cat 連續變成勤勞貓時累積接著計算。
 func _test_level_operations() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["industry", "copy"])
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.dig(Vector2i.ZERO)
 	_check(game.cat_state().operations == 1 and game.cat_state().copied_operations == 1, "Pending operations count for both totals")
@@ -119,6 +124,7 @@ func _test_level_operations() -> void:
 	game.score = game.target()
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	var state: Dictionary = game.cat_state()
 	_check(state.operations == 1 and state.copied_operations == 1, "The same form keeps its copied count in the next level")
 

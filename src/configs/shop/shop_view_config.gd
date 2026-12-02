@@ -1,10 +1,10 @@
 extends RefCounted
 
-# 商店畫面：LAYER 為商店圖層，商店開啟期間，貓牌區、轉換牌區與頂部資訊列提升到 FRONT_LAYER 顯示在遮罩上方；
+# 商店畫面：LAYER 為商店圖層，商店開啟期間，貓牌區、轉換牌區、關卡面板與頂部資訊列提升到 FRONT_LAYER 顯示在遮罩上方；
 # 頂部資訊列在過關獎勵開啟時即提升。
 const LAYER = 90
 const FRONT_LAYER = 105
-const SECTION_TITLES = ["貓牌", "轉換牌／任務單／貓點心", "卡包", "抽卡機"]
+const SECTION_TITLES = ["貓牌", "轉換牌／任務單／貓點心", "卡包", "抽卡機", "預放位置"]
 const BUY_TEXT = "$%d 購買"
 const PRICE_TEXT = "$%d"
 const KEEP_TEXT = "購買"
@@ -33,7 +33,7 @@ const RARITY_HEIGHT = 16.0
 const BUTTON_GAP = 6.0
 const BUTTON_HEIGHT = 26.0
 
-# 進場：三區依序從下方 ENTER_OFFSET 以 Expo Out 衝入，間隔 ENTER_STAGGER；衝過頭 BRAKE_OVERSHOOT 後
+# 進場：各區依序從下方 ENTER_OFFSET 以 Expo Out 衝入，間隔 ENTER_STAGGER；衝過頭 BRAKE_OVERSHOOT 後
 # 在 BRAKE_DURATION 內煞回原位，同時壓成 LAND_SQUASH 再回彈。抵達後區內商品依序往上跳 HOP_HEIGHT，間隔 HOP_STAGGER。
 const ENTER_OFFSET = Vector2(0, 420)
 const ENTER_TILT = 0.05
@@ -52,7 +52,7 @@ const IDLE_AMPLITUDE = 2.5
 const IDLE_PERIOD = 2.2
 const IDLE_PHASE_STEP = 0.7
 const IDLE_FADE = 0.4
-# 離場：三區依序以 Back In 往下掉出，間隔 EXIT_STAGGER。
+# 離場：各區依序以 Back In 往下掉出，間隔 EXIT_STAGGER。
 const EXIT_OFFSET = Vector2(0, 460)
 const EXIT_DURATION = 0.3
 const EXIT_STAGGER = 0.06

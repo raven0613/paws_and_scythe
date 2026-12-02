@@ -6,6 +6,7 @@ const Catalog = preload("res://src/configs/treats/treat_catalog.gd")
 const Market = preload("res://src/service/shop/item_market.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const RICH = 1000
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -36,6 +37,7 @@ func _test_buy() -> void:
 	_check(not game.buy_item(1, false) and not game.buy_item(1, true), "Buying needs enough money")
 	var playing = Run.new()
 	playing.start(Rules.TEST_SEED)
+	Empty.clear(playing)
 	playing.money = RICH
 	playing.open_shop()
 	_stock(playing, 0)
@@ -67,6 +69,7 @@ func _test_use() -> void:
 func _test_sell() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	var item := {"kind": "treat", "id": Catalog.TREATS.keys()[0]}
 	game.items = [item]
 	var before: int = game.money
@@ -82,6 +85,7 @@ func _stock(game: RefCounted, slot: int, index: int = 0) -> Dictionary:
 func _shopping_run() -> RefCounted:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	game.score = game.target()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()

@@ -6,6 +6,7 @@ const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const RICH = 1000
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -54,6 +55,7 @@ func _test_buy() -> void:
 	_check(not game.buy(1), "Buying needs enough money")
 	var playing = Run.new()
 	playing.start(Rules.TEST_SEED, [])
+	Empty.clear(playing)
 	playing.money = RICH
 	playing.open_shop()
 	_check(not playing.buy(0), "The shop only sells after clearing a level")
@@ -71,6 +73,7 @@ func _test_capacity() -> void:
 func _test_sell() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["compact", "industry"])
+	Empty.clear(game)
 	_check(game.board_limit() < Rules.BOARD_LIMIT, "Compact cat lowers the board limit")
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
@@ -95,6 +98,7 @@ func _test_sell() -> void:
 func _cleared_run(cats: Array) -> RefCounted:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, cats)
+	Empty.clear(game)
 	game.score = game.target()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()

@@ -6,6 +6,7 @@ const Treats = preload("res://src/service/treats/treat_rules.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -58,6 +59,7 @@ func _test_tiers() -> void:
 func _test_run() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	_check(game.hand_bonuses == Rules.HAND_BONUSES and game.items.is_empty(), "A run starts from the base scores without items")
 	game.hand = [Card.new(8, 0), Card.new(8, 1), Card.new(5, 2)]
 	game.place(game.hand[0], Vector2i.ZERO)
@@ -72,11 +74,14 @@ func _test_run() -> void:
 	game.score = game.target()
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	_check(game.level == 2 and game.hand_bonuses == upgraded, "Upgrades persist across levels")
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	_check(game.hand_bonuses == Rules.HAND_BONUSES, "A new run resets upgrades")
 	var chosen := [{"kind": "treat", "id": "pair"}, {"kind": "treat", "id": "pair"}]
 	game.start(Rules.TEST_SEED, [], "test", chosen)
+	Empty.clear(game)
 	_check(game.items == chosen and game.hand_bonuses == Rules.HAND_BONUSES, "A test run starts with the chosen items unused")
 	game.use_item(0)
 	_check(game.items.size() == 1 and chosen.size() == 2, "Using items leaves the chosen list intact")

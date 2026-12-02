@@ -5,6 +5,7 @@ const Shop = preload("res://src/configs/shop/shop_config.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const Recorder = preload("res://src/service/run_records/run_recorder.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -28,6 +29,7 @@ func _test_draws() -> void:
 	_check(not game.draw_mark(Shop.GACHA_FAMILIES[0]), "The machine needs enough money")
 	var playing = Run.new()
 	playing.start(Rules.TEST_SEED)
+	Empty.clear(playing)
 	playing.money = Shop.GACHA_PRICE
 	_check(not playing.can_draw_mark(), "The machine is closed during play")
 
@@ -36,6 +38,7 @@ func _test_records() -> void:
 	var game = Run.new()
 	var log = Recorder.new(game)
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	game.score = game.target()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()
@@ -50,6 +53,7 @@ func _test_records() -> void:
 func _shop_game() -> RefCounted:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	game.score = game.target()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()

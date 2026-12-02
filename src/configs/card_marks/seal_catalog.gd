@@ -4,8 +4,8 @@ extends RefCounted
 # rarity 決定抽中印章時的機率與道具格買價；tag 與 color 為正式素材完成前卡面的標示字與顏色。效果欄位：
 # line_bonus：本牌所在橫列的橫向牌型與所在直行的直向牌型的分數倍率加成，同一條線上多枚相加；
 # group_bonus：所在牌型的分數倍率加成；high_bonus：本牌為高牌時，本牌高牌分的倍率加成；
-# side_bonus 與 sides：sides 方向上相鄰的牌，在參與的每組牌型與高牌保底分的加分；
-# repeats：本牌在參與的每組牌型與高牌保底分額外計分的次數，連同本牌材質的效果；
+# side_bonus 與 sides：sides 方向上相鄰的牌，在參與的每組牌型的加分；
+# repeats：本牌在參與的每組牌型額外計分的次數，連同本牌材質的效果；
 # growth：每次參與得分時本牌增加的永久加分；
 # saving：每次結算儲存本次得分的比例，從場上去除時釋放，在下一次結算的最後入帳；
 # charges：蓋上印章時的次數；burns 的印章每次在場上結算後減少一次，歸零時燒毀本牌；absorbs 的印章吸收一次減少一次；
@@ -20,9 +20,9 @@ const SEALS = {
 		"tag": "豬", "color": Color("f08fa0"), "saving": 0.1},
 	"golden_piggy": {"name": "金撲滿", "rarity": "SSR", "text": "在場上時，每次結算儲存本次得分的 {percent}%；從場上去除時釋放，在下一次結算的最後入帳。",
 		"tag": "金", "color": Color("ffd05a"), "saving": 0.3},
-	"balance": {"name": "天秤", "rarity": "R", "text": "在場上時，左右相鄰的牌在參與的每組牌型與高牌保底分 +{side} 分。",
+	"balance": {"name": "天秤", "rarity": "R", "text": "在場上時，左右相鄰的牌在參與的每組牌型 +{side} 分。",
 		"tag": "秤", "color": Color("9ccf6a"), "side_bonus": 15, "sides": [Vector2i.LEFT, Vector2i.RIGHT]},
-	"hourglass": {"name": "沙漏", "rarity": "R", "text": "在場上時，上下相鄰的牌在參與的每組牌型與高牌保底分 +{side} 分。",
+	"hourglass": {"name": "沙漏", "rarity": "R", "text": "在場上時，上下相鄰的牌在參與的每組牌型 +{side} 分。",
 		"tag": "漏", "color": Color("d9a35f"), "side_bonus": 15, "sides": [Vector2i.UP, Vector2i.DOWN]},
 	"battery": {"name": "電池", "rarity": "SR", "text": "所在牌型分數 ×{multiplier}；本牌為高牌時，本牌的高牌分 ×{high}。在場上經過 {charges} 次結算後過熱燒毀，永久刪除本牌。",
 		"tag": "電", "color": Color("f2d24b"), "group_bonus": 2.0, "high_bonus": 2.0, "charges": 2, "burns": true},
@@ -30,7 +30,7 @@ const SEALS = {
 		"tag": "洞", "color": Color("5a4a8c"), "charges": 1, "absorbs": true},
 	"ring": {"name": "年輪", "rarity": "R", "text": "每次參與得分，本牌永久 +{growth} 分。",
 		"tag": "輪", "color": Color("b07a4f"), "growth": 2},
-	"shadow": {"name": "影子", "rarity": "SR", "text": "本牌在參與的每組牌型與高牌保底分額外再計分一次，連同本牌材質的效果。",
+	"shadow": {"name": "影子", "rarity": "SR", "text": "本牌在參與的每組牌型額外再計分一次，連同本牌材質的效果。",
 		"tag": "影", "color": Color("6b6f80"), "repeats": 1},
 	"airdrop": {"name": "空降", "rarity": "R", "text": "本牌可以放在場上的牌外圍 {rings} 圈以內的任何空格，不需要與場上的牌相鄰。",
 		"tag": "降", "color": Color("7fc4e8"), "rings": 2},

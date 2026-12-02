@@ -6,6 +6,7 @@ const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -45,6 +46,7 @@ func _test_double_seal_effects() -> void:
 	var train := {"kind": "convert", "id": Converts.seal_id("train")}
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, [], "human", [piggy, train, train.duplicate()])
+	Empty.clear(game)
 	var card: Card = game.hand[0]
 	card.set_material("double")
 	game.apply_item(0, card)
@@ -60,6 +62,7 @@ func _test_double_seal_effects() -> void:
 func _test_tracing() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	var target: Card = game.board[Vector2i.ZERO]
 	var tracer: Card = game.hand[0]
@@ -81,6 +84,7 @@ func _test_tracing() -> void:
 func _test_ghost() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	game.level = Rules.LEVEL_TARGETS.size()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
@@ -105,6 +109,7 @@ func _test_ghost() -> void:
 	game.score = game.target()
 	game.settle()
 	game.advance()
+	Empty.clear(game)
 	_check(game.buried.is_empty() and (game.deck.draw_pile.has(ghost) or game.hand.has(ghost)), "A buried ghost returns to the deck at the next level")
 
 func _check(ok: bool, message: String) -> void:

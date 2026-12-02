@@ -4,6 +4,7 @@ const Config = preload("res://src/configs/level_reward/reward_config.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const LevelReward = preload("res://src/service/level_reward/level_reward.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -47,6 +48,7 @@ func _test_bonus_sources() -> void:
 func _test_run_clear() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	var held: int = Config.INTEREST_STEP * 2
 	game.money = held
 	_clear_level(game)
@@ -55,6 +57,7 @@ func _test_run_clear() -> void:
 	_check(game.reward == expected, "Clearing records the level reward from pre-reward money")
 	_check(game.money == held + expected.total, "Clearing credits the reward immediately")
 	game.advance()
+	Empty.clear(game)
 	_check(game.reward.is_empty(), "A new level starts without a pending reward")
 	game.level = Rules.LEVEL_TARGETS.size()
 	var final_money: int = game.money

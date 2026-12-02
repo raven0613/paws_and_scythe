@@ -27,7 +27,7 @@ corner_detail = 1
 anti_aliasing = false
 
 [node name="level_board" type="Control" unique_id=1793225173]
-editor_description = "左上角關卡面板，使用 level_board 原尺寸。Inspector 的 Level、Current Score、Target Score 會同步更新文字與進度條；各節點的位置、尺寸和顏色可在編輯器調整。"
+editor_description = "左上角關卡面板，使用 level_board 原尺寸。Inspector 的 Level、Current Score、Target Score 會同步更新文字與進度條；各節點的位置、尺寸和顏色可在編輯器調整。點擊面板開啟等級資訊。"
 texture_filter = 1
 layout_mode = 3
 anchors_preset = 0
@@ -63,6 +63,7 @@ offset_top = 14.440056
 offset_right = 150.14651
 offset_bottom = 41.440056
 rotation = 0.05310457
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.8392157, 0.89411765, 1, 1)
 script = ExtResource("3_odometer")
 horizontal_alignment = 2

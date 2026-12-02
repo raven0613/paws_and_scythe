@@ -19,8 +19,9 @@ var _cats: Control
 var _items: Control
 var _money: Control
 var _coins: Control
+var _level: Control
 
-func setup(game: RefCounted, reward: Control, shop: Control, cats: Control, items: Control, money: Control, coins: Control) -> void:
+func setup(game: RefCounted, reward: Control, shop: Control, cats: Control, items: Control, money: Control, coins: Control, level: Control) -> void:
 	_game = game
 	_reward = reward
 	_shop = shop
@@ -28,6 +29,7 @@ func setup(game: RefCounted, reward: Control, shop: Control, cats: Control, item
 	_items = items
 	_money = money
 	_coins = coins
+	_level = level
 	_reward.setup(money, coins)
 	_reward.shop_requested.connect(_enter_shop)
 	_shop.buy_requested.connect(_buy)
@@ -139,6 +141,7 @@ func set_busy(value: bool) -> void:
 	busy = value
 	busy_changed.emit(value)
 
+# 商店期間貓牌區、轉換牌區、頂部資訊列與關卡面板顯示在遮罩上方，可以賣牌、使用道具、查看金錢與開啟等級資訊。
 func _raise(front: bool) -> void:
-	for node in [_cats, _items, _money]:
+	for node in [_cats, _items, _money, _level]:
 		node.z_index = ViewConfig.FRONT_LAYER if front else 0

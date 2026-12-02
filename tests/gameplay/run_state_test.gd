@@ -3,11 +3,13 @@ extends SceneTree
 const Config = preload("res://src/configs/gameplay/game_rules.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
 	var game = Run.new()
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	_check(game.hand.size() == Config.HAND_LIMIT, "Deal full opening hand")
 	_check(game.deck.draw_pile.size() == Config.DECK_SIZE - Config.HAND_LIMIT, "Opening draw removes cards")
 	_check(not game.can_settle(), "Require a newly played card")
@@ -31,6 +33,7 @@ func _init() -> void:
 	_check(game.discards_left == Config.DISCARDS - 1 and not game.undo(), "Discard stays spent and has no undo record")
 	_check_unique(game)
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	for i in Config.MAX_PLAYS:
 		_check(game.place(game.hand[0], Vector2i(i, 0)), "Up to maximum plays")
 	var preview: Dictionary = game.preview()
@@ -53,6 +56,7 @@ func _init() -> void:
 func _test_operations() -> void:
 	var game = Run.new()
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
 	var original: Dictionary = game.board.duplicate()
@@ -82,6 +86,7 @@ func _test_limits() -> void:
 	var game = Run.new()
 	game.hand_limit = Config.MAX_HAND_LIMIT
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	for i in Config.MAX_PLAYS:
 		game.place(game.hand[0], Vector2i(i, 0))
 	_check(not game.place(game.hand[0], Vector2i(Config.MAX_PLAYS, 0)), "Play quota enforced with remaining hand cards")
@@ -89,6 +94,7 @@ func _test_limits() -> void:
 	_check_unique(game)
 	game.hand_limit = Config.HAND_LIMIT
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
 	for i in Config.SWAPS:
@@ -101,6 +107,7 @@ func _test_limits() -> void:
 	game.settle()
 	_check(game.swaps_left() == Config.SWAPS and game.digs_left() == Config.DIGS, "Quotas reset after settlement")
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	_check(not game.discard([]), "Empty discard rejected")
 	_check(not game.discard(game.hand.slice(0, Config.MAX_DISCARD + 1)), "Oversized discard rejected")
 	for i in Config.DISCARDS:
@@ -113,11 +120,13 @@ func _test_levels() -> void:
 		_check(Config.LEVEL_TARGETS[i] > Config.LEVEL_TARGETS[i - 1], "Targets strictly increase")
 	var game = Run.new()
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	game.turns_left = 1
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()
 	_check(game.status == Run.Status.LOST, "Turns exhausted loses")
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	for level in range(1, Config.LEVEL_TARGETS.size() + 1):
 		game.score = game.target()
 		game.turns_left = 1
@@ -126,8 +135,9 @@ func _test_levels() -> void:
 		if level < Config.LEVEL_TARGETS.size():
 			_check(game.status == Run.Status.LEVEL_CLEARED, "Pass takes priority over exhausted turns")
 			_check(game.advance(), "Continue to next level")
-			_check(game.score == 0 and game.board.is_empty() and game.hand.size() == Config.HAND_LIMIT, "New level resets board and deck")
+			_check(game.score == 0 and game.board.keys() == Array(game.presets) and game.hand.size() == Config.HAND_LIMIT, "New level resets the board to its presets")
 			_check_unique(game)
+			Empty.clear(game)
 		else:
 			_check(game.status == Run.Status.WON and not game.advance(), "Final target ends the run")
 
@@ -158,6 +168,7 @@ func _test_capacity() -> void:
 func _full_board_game() -> RefCounted:
 	var game = Run.new()
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	game.level = Config.LEVEL_TARGETS.size()
 	for i in Config.BOARD_LIMIT - 1:
 		game.board[Vector2i(i * 2, 0)] = game.deck.draw_pile.pop_back()
@@ -167,6 +178,7 @@ func _full_board_game() -> RefCounted:
 func _test_reserved_recycling() -> void:
 	var game = Run.new()
 	game.start(Config.TEST_SEED)
+	Empty.clear(game)
 	var index := 0
 	while not game.deck.draw_pile.is_empty():
 		game.board[Vector2i(index, 0)] = game.deck.draw_pile.pop_back()

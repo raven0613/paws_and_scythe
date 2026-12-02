@@ -10,6 +10,7 @@ const Modifiers = preload("res://src/service/cat_cards/rule_modifiers.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 # 測試盤面上的牌統一改成這個點數，讓相鄰的牌組成同點數牌型。
 const FIXTURE_RANK = 8
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -159,6 +160,7 @@ func _test_shifter() -> void:
 func _game(cats: Array) -> RefCounted:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, cats)
+	Empty.clear(game)
 	game.level = Rules.LEVEL_TARGETS.size()
 	return game
 

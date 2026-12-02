@@ -19,11 +19,13 @@ const Slot = preload("res://src/scripts/shop/shop_slot.gd")
 const CatSlot = preload("res://src/scripts/shop/cat_slot.gd")
 const ItemSlot = preload("res://src/scripts/shop/item_slot.gd")
 const ItemScenes = preload("res://src/scripts/items/item_scenes.gd")
+const ShapeCatalog = preload("res://src/configs/level_preset/preset_shape_catalog.gd")
+const Preview = preload("res://src/scripts/level_info/preset_preview.gd")
 
 @onready var _cat_box: Panel = $cat_box
 @onready var _item_box: Panel = $item_box
 @onready var _gacha_box: Panel = $gacha_box
-@onready var _boxes: Array = [_cat_box, _item_box, _gacha_box, $pack_box, $action_box]
+@onready var _boxes: Array = [_cat_box, _item_box, _gacha_box, $pack_box, $action_box, $preset_box]
 @onready var _reroll: Button = $action_box/reroll
 @onready var _next: Button = $action_box/next
 @onready var _owned: Label = $action_box/owned
@@ -50,13 +52,18 @@ func _ready() -> void:
 		button.pressed.connect(func(): gacha_requested.emit(family))
 	_reroll.pressed.connect(func(): reroll_requested.emit())
 	_next.pressed.connect(func(): next_requested.emit())
+	for offset in ShapeCatalog.LOOKAHEAD:
+		$preset_box/previews.add_child(Preview.new())
 
-# 三區依序衝入並煞停，各區商品接著依序跳動，之後以波浪相位持續浮動。
+# 各區依序衝入並煞停，各區商品接著依序跳動，之後以波浪相位持續浮動；預放位置顯示之後兩關的形狀與目前的錨牌。
 func open(game: RefCounted) -> void:
 	show()
 	_fill_cats(game)
 	_fill_items(game)
 	refresh(game)
+	var previews := $preset_box/previews.get_children()
+	for index in previews.size():
+		previews[index].show_upcoming(game, index + 1)
 	$shade.modulate.a = 0.0
 	create_tween().tween_property($shade, "modulate:a", 1.0, Config.ENTER_DURATION)
 	var phase := 0.0

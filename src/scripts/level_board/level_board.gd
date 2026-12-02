@@ -1,6 +1,9 @@
 @tool
 extends Control
 
+# 點擊關卡面板開啟等級資訊。
+signal pressed
+
 const Numbers = preload("res://src/configs/gameplay/gameplay_ui_config.gd")
 const Config = preload("res://src/configs/level_board/level_board_config.gd")
 const Feedback = preload("res://src/configs/score/score_feedback_config.gd")
@@ -60,6 +63,16 @@ func _ready() -> void:
 	_update_display()
 	if not Engine.is_editor_hint():
 		_prepare_flare()
+
+# 可以開啟等級資訊時接收點擊並顯示手指游標，其餘時間讓點擊穿過。
+func set_pressable(enabled: bool) -> void:
+	mouse_filter = MOUSE_FILTER_STOP if enabled else MOUSE_FILTER_IGNORE
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		pressed.emit()
 
 func reset_score(value: float) -> void:
 	finish_score_count(value)

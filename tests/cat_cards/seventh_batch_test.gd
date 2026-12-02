@@ -6,6 +6,7 @@ const Card = preload("res://src/service/gameplay/card.gd")
 const Scoring = preload("res://src/service/gameplay/scoring.gd")
 const Resolver = preload("res://src/service/cat_cards/cat_resolver.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -19,6 +20,7 @@ func _init() -> void:
 func _test_stray() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["stray"])
+	Empty.clear(game)
 	game.level = Rules.LEVEL_TARGETS.size()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
@@ -49,6 +51,7 @@ func _test_high_multipliers() -> void:
 func _test_aloof_growth() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["aloof"])
+	Empty.clear(game)
 	game.level = Rules.LEVEL_TARGETS.size()
 	game.place(game.hand[0], Vector2i.ZERO)
 	var triggers: int = game.preview().high_cards.size()

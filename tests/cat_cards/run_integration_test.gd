@@ -3,6 +3,7 @@ extends SceneTree
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
+const Empty = preload("res://tests/support/empty_board.gd")
 var failures := 0
 
 func _init() -> void:
@@ -10,6 +11,7 @@ func _init() -> void:
 	_test_combo_per_settlement()
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["growth", "peace", "combo"])
+	Empty.clear(game)
 	_check(game.place(game.hand[0], Vector2i.ZERO), "Place initial card")
 	var preview: Dictionary = game.preview()
 	_check(game.cats.settlements == 0, "Preview leaves growth unchanged")
@@ -18,8 +20,10 @@ func _init() -> void:
 	_check(game.cats.settlements == 1, "Commit increments growth once")
 	if game.status == Run.Status.LEVEL_CLEARED:
 		game.advance()
+		Empty.clear(game)
 		_check(game.cats.settlements == 0 and game.cats.ids == ["growth", "peace", "combo"], "Cross-level reset retains loadout")
 	game.start(Rules.TEST_SEED, ["peace", "growth"])
+	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
 	var before: Dictionary = game.preview()
@@ -34,6 +38,7 @@ func _init() -> void:
 	_check(game.cats.reorder(["growth", "peace"]), "Reorder same collection")
 	_check(not game.cats.reorder(["copy", "peace"]), "Reorder cannot replace cards")
 	game.start(Rules.TEST_SEED)
+	Empty.clear(game)
 	_check(game.cats.ids.is_empty() and game.cats.settlements == 0, "New run can select zero cats")
 	print("Cat run integration: %d failures" % failures)
 	quit(1 if failures else 0)
@@ -46,6 +51,7 @@ func _test_loadout_across_levels() -> void:
 			selected.append(available[(start + offset) % available.size()])
 		var game = Run.new()
 		game.start(Rules.TEST_SEED, selected)
+		Empty.clear(game)
 		for level in Rules.LEVEL_TARGETS.size():
 			_check(game.cats.ids == selected, "Every level preserves all five selected cats and their order")
 			selected.reverse()
@@ -56,10 +62,12 @@ func _test_loadout_across_levels() -> void:
 			_check(game.cats.ids == selected, "Settlement preserves the reordered loadout")
 			if level < Rules.LEVEL_TARGETS.size() - 1:
 				_check(game.advance(), "Advance with all selected cats")
+				Empty.clear(game)
 
 func _test_combo_per_settlement() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["combo"])
+	Empty.clear(game)
 	game.level = Rules.LEVEL_TARGETS.size()
 	for turn in Rules.SETTLEMENTS:
 		game.place(game.hand[0], Vector2i(turn, 0))
