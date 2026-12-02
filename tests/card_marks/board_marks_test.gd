@@ -25,7 +25,6 @@ func _test_chain() -> void:
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	var locked: Card = game.board[Vector2i.ZERO]
 	locked.material = "chain"
-	game.score = Rules.SWAP_COSTS[0] + Rules.DIG_COST
 	_check(not game.can_dig_card(locked) and not game.dig(Vector2i.ZERO), "Chained cards cannot be dug")
 	_check(not game.can_swap() and not game.swap(Vector2i.ZERO, Vector2i.RIGHT), "Swaps need two movable cards")
 	_check(game.can_dig_card(game.board[Vector2i.RIGHT]) and game.dig(Vector2i.RIGHT), "Unchained cards stay diggable")
@@ -43,8 +42,8 @@ func _test_box_capacity() -> void:
 	_check(game.place(box, Vector2i(Rules.BOARD_LIMIT, 0)), "A box fits on a full board")
 	_check(game.board_count() == Rules.BOARD_LIMIT and game.board.size() == Rules.BOARD_LIMIT + 1, "Boxes stay out of the board count")
 
-# 紙箱的免費次數記在每張紙箱上：挖掉或交換紙箱本身時免費，不花分數也不消耗額度；交換兩張紙箱時兩張都用掉，算一次交換。
-# 撤銷退回同一張紙箱的次數，結算後重置。
+# 紙箱的次數記在每張紙箱上：挖掉或交換紙箱本身時不消耗額度；交換兩張紙箱時兩張都用掉，算一次交換。
+# 額度用完時只有還有次數的紙箱可以操作；撤銷退回同一張紙箱的次數，結算後重置。
 func _test_box_operations() -> void:
 	var game := _game()
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(2, 0), Vector2i(3, 0)])
@@ -53,15 +52,16 @@ func _test_box_operations() -> void:
 	var plain: Card = game.board[Vector2i(2, 0)]
 	first.material = "box"
 	second.material = "box"
-	_check(game.can_dig_card(first) and not game.can_dig_card(plain), "Without score only boxes can be dug")
-	_check(game.swap_cost(first, plain) == 0 and game.can_swap_pair(first, plain), "A box funds the swaps it takes part in")
-	_check(not game.can_swap_pair(plain, game.board[Vector2i(3, 0)]), "Plain cards still need score")
-	_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT) and game.swaps_used == 0 and game.score == 0, "Swapping two boxes is free")
+	_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT) and game.swaps_used == 0, "Swapping two boxes keeps the quota")
 	_check(not game.free_ready(first) and not game.free_ready(second) and game.operation_count("swap") == 1, "Both boxes spend their charge on one swap")
-	_check(not game.can_dig() and not game.can_swap(), "Spent boxes leave paid operations only")
 	_check(game.undo() and game.free_ready(first) and game.free_ready(second), "Undo restores both charges")
 	_check(game.dig(Vector2i.RIGHT) and game.digs_used == 0 and game.free_ready(first), "A dug box uses its own charge")
-	_check(game.cat_state().digs == 1 and game.cat_state().operations == 1, "Free operations still count as operations")
+	_check(game.cat_state().digs == 1 and game.cat_state().operations == 1, "Box operations count as operations")
+	game.digs_used = Rules.DIGS
+	game.swaps_used = Rules.SWAPS
+	_check(game.can_dig_card(first) and not game.can_dig_card(plain), "With the dig quota spent only ready boxes can be dug")
+	_check(game.can_swap_pair(first, plain), "A ready box swaps beyond the quota")
+	_check(not game.can_swap_pair(plain, game.board[Vector2i(3, 0)]), "Plain cards need swap quota")
 	game.score = game.target() - game.preview().total - 1
 	game.settle()
 	_check(game.free_ready(first) and game.free_used.is_empty(), "Box charges reset after settlement")
@@ -85,7 +85,6 @@ func _test_piggy_release() -> void:
 	piggy.stamp("piggy")
 	game.settle()
 	var saved: float = game.ledger.savings[piggy]
-	game.score = Rules.DIG_COST
 	game.dig(Vector2i.ZERO)
 	_check(game.ledger.releases.size() == 1 and is_equal_approx(game.ledger.releases[0].amount, saved) and not game.ledger.savings.has(piggy), "Removal releases the savings")
 	_check(game.undo() and game.ledger.releases.is_empty() and is_equal_approx(game.ledger.savings[piggy], saved), "Undo returns the savings")
@@ -123,7 +122,6 @@ func _test_gold() -> void:
 	game.settle()
 	_check(game.ledger.nuggets[gold] == cap, "Gold stops at its cap")
 	var money: int = game.money
-	game.score = Rules.DIG_COST
 	game.dig(Vector2i.ZERO)
 	_check(game.money == money + cap and not game.ledger.nuggets.has(gold), "Removing a gold mine pays at once")
 	_check(game.undo() and game.money == money and game.ledger.nuggets[gold] == cap, "Undo returns the payout")

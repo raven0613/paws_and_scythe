@@ -2,11 +2,25 @@ extends Node
 
 const Displacement = preload("res://src/scripts/motion/displacement.gd")
 const Config = preload("res://src/configs/combo/combo_animation_config.gd")
+var _timelines: Array[Tween] = []
+
+# 進行中的退場、遞補與冒出一次推進到結尾，完成時的收尾與等待中的流程照常接續；接續中新建的演出同樣推進到結尾。
+func finish() -> void:
+	while not _timelines.is_empty():
+		var timeline: Tween = _timelines.pop_back()
+		if timeline.is_valid() and timeline.is_running():
+			timeline.custom_step(Config.FINISH_STEP)
+
+func _track() -> Tween:
+	var timeline := create_tween().set_parallel()
+	_timelines = _timelines.filter(func(item: Tween): return item.is_valid() and item.is_running())
+	_timelines.append(timeline)
+	return timeline
 
 func retire(rows: Array[Control]) -> void:
 	if rows.is_empty():
 		return
-	var timeline := create_tween().set_parallel()
+	var timeline := _track()
 	for index in rows.size():
 		var row := rows[index]
 		var delay := index * Config.EXIT_INTERVAL
@@ -24,7 +38,7 @@ func reflow(rows: Array[Control], targets: Array[Vector2]) -> void:
 			rows[index].position = targets[index]
 	if moving.is_empty():
 		return
-	var timeline := create_tween().set_parallel()
+	var timeline := _track()
 	for order in moving.size():
 		var index := moving[order]
 		var row := rows[index]
@@ -42,7 +56,7 @@ func reveal(row: Control, rows: Array[Control], targets: Array[Vector2]) -> Twee
 	var origin := row.position
 	var layer := row.z_index
 	row.z_index = Config.POP_LAYER
-	var timeline := create_tween().set_parallel()
+	var timeline := _track()
 	timeline.tween_method(_pop_progress.bind(row, origin), 0.0, 1.0, Config.POP_DURATION)
 	var others: Array[Dictionary] = []
 	var center := origin + row.size / 2

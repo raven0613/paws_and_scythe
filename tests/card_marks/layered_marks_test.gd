@@ -56,7 +56,7 @@ func _test_double_seal_effects() -> void:
 	game.apply_item(0, card)
 	_check(card.seals == ["train"] and not game.ledger.savings.has(card), "Replacing the piggy clears its savings")
 
-# 描圖紙打到場上的牌上，複製點數與花色後留在手上並算一次出牌；撤銷時恢復。
+# 描圖紙打到場上的牌上，複製點數與花色後回到手上；出牌張數與結算資格維持原狀，出牌額度用完時同樣可以描圖；撤銷時恢復。
 func _test_tracing() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
@@ -67,9 +67,15 @@ func _test_tracing() -> void:
 	var rank := tracer.rank
 	var suit := tracer.suit
 	_check(not game.can_trace(game.hand[1], Vector2i.ZERO), "Only tracing paper can trace")
+	_check(game.trace_cells(tracer) == [Vector2i.ZERO] and game.trace_cells(game.hand[1]).is_empty(), "Every board card is a tracing target")
 	_check(game.trace(tracer, Vector2i.ZERO), "Tracing paper copies a board card")
-	_check(tracer.rank == target.rank and tracer.suit == target.suit and game.hand.has(tracer) and game.played.size() == 2, "The copy stays in hand and uses a play")
+	_check(tracer.rank == target.rank and tracer.suit == target.suit and game.hand.has(tracer) and game.played.size() == 1, "The copy returns to hand and keeps the play count")
 	_check(game.undo() and tracer.rank == rank and tracer.suit == suit and game.played.size() == 1, "Undo restores the face")
+	game.played.clear()
+	_check(game.trace(tracer, Vector2i.ZERO) and not game.can_settle(), "Tracing alone cannot settle")
+	_check(game.undo(), "Undo the lone trace")
+	game.played.resize(Rules.MAX_PLAYS)
+	_check(not game.can_play() and game.can_trace(tracer, Vector2i.ZERO), "Tracing works after the play quota is used")
 
 # 幽靈：其他牌可以直接疊放，場上已滿時也可以；被壓住時不在場上，上方的牌被去除或移走時浮上來；撤銷時重新被壓住；換關時洗回牌庫。
 func _test_ghost() -> void:
@@ -90,7 +96,6 @@ func _test_ghost() -> void:
 	_check(not game.can_place(game.hand[0], Vector2i.ZERO), "A cell holds two cards at most")
 	_check(game.undo() and game.board[Vector2i.ZERO] == ghost and game.buried.is_empty(), "Undo uncovers the ghost")
 	game.place(top, Vector2i.ZERO)
-	game.score = Rules.DIG_COST + Rules.SWAP_COSTS[0]
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	_check(game.buried[Vector2i.ZERO] == ghost and game.board[Vector2i.RIGHT] == top, "Swapping moves only the top card")
 	game.dig(Vector2i.ZERO)

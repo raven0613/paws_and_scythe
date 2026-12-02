@@ -1,7 +1,7 @@
 extends RefCounted
 
 # 一關之內的牌陣、手牌與操作：放牌、描圖、交換、挖牌、棄牌與撤銷，跨結算的牌型記憶，以及材質與印章在盤面上的效果：
-# 紙箱的免費操作、鎖鏈的固定、幽靈被壓住與浮上、撲滿與金礦的帳、磁鐵回到手牌、錨跨關留在場上、空降的落點、
+# 紙箱不消耗次數的操作、鎖鏈的固定、幽靈被壓住與浮上、撲滿與金礦的帳、磁鐵回到手牌、錨跨關留在場上、空降的落點、
 # 黑洞的吸收，與結算後的年輪、金礦、電池和傳送帶。run_state.gd 繼承本檔，加上整局流程、貓牌、商店與道具。
 signal transaction_started(kind: String, detail: Dictionary)
 signal transaction_completed
@@ -29,7 +29,7 @@ var score := 0.0
 var money := Config.STARTING_MONEY
 var turns_left := Config.SETTLEMENTS
 var discards_left := Config.DISCARDS
-# 本次結算付費的交換與挖牌次數；紙箱的免費操作記在被操作的紙箱上，free_counts 為免費操作的次數，兩者都不消耗額度。
+# 本次結算消耗額度的交換與挖牌次數；紙箱不消耗次數的操作記在被操作的紙箱上，free_counts 為這類操作的次數。
 var swaps_used := 0
 var digs_used := 0
 var free_used: Dictionary = {}
@@ -119,9 +119,18 @@ func place(card: Card, cell: Vector2i) -> bool:
 	transaction_completed.emit()
 	return true
 
-# 描圖紙打到場上的一張牌上，複製點數與花色後留在手上；算一次出牌，撤銷時恢復原本的點數與花色。
+# 描圖紙打到場上的一張牌上，複製點數與花色後回到手上。描圖只改變描圖紙的牌面：場上、出牌張數與結算資格維持原狀，
+# 出牌額度用完時同樣可以描圖；撤銷時恢復原本的點數與花色。
 func can_trace(card: Card, cell: Vector2i) -> bool:
-	return can_play() and hand.has(card) and card.material_rule("traces", false) and board.has(cell)
+	return status == Status.PLAYING and hand.has(card) and card.material_rule("traces", false) and board.has(cell)
+
+# 描圖紙可以描圖的場上牌所在格，拖曳描圖紙時作為落點。
+func trace_cells(card: Card) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell in board:
+		if can_trace(card, cell):
+			cells.append(cell)
+	return cells
 
 func trace(card: Card, cell: Vector2i) -> bool:
 	if not can_trace(card, cell):
@@ -131,7 +140,6 @@ func trace(card: Card, cell: Vector2i) -> bool:
 	history.append(detail)
 	card.rank = board[cell].rank
 	card.suit = board[cell].suit
-	played.append(card)
 	transaction_completed.emit()
 	return true
 
@@ -148,36 +156,22 @@ func _absorbable(card: Card, cell: Vector2i) -> Array:
 	return absorbed if absorbed.size() <= deletion_room() else []
 
 func swaps_left() -> int:
-	return Config.SWAP_COSTS.size() - swaps_used
+	return Config.SWAPS - swaps_used
 
 func digs_left() -> int:
 	return Config.DIGS - digs_used
 
-# 場上還有本次免費次數的紙箱；挖掉或交換這張紙箱時免費。
+# 場上的紙箱在本次結算還沒用過次數；挖掉或交換這張紙箱時不消耗額度。
 func free_ready(card: Card) -> bool:
 	return card.free_operation() and not free_used.has(card) and board.values().has(card)
 
-func dig_cost(card: Card) -> int:
-	return 0 if free_ready(card) else Config.DIG_COST
-
-# 交換的兩張牌中有還有次數的紙箱時免費，兩張都是時兩張都用掉次數。
-func swap_cost(a: Card, b: Card) -> int:
-	return 0 if free_ready(a) or free_ready(b) else Config.SWAP_COSTS[mini(swaps_used, Config.SWAP_COSTS.size() - 1)]
-
-# 付費操作需要額度與足夠的分數。
-func can_pay_dig() -> bool:
-	return digs_left() > 0 and score >= Config.DIG_COST
-
-func can_pay_swap() -> bool:
-	return swaps_left() > 0 and score >= Config.SWAP_COSTS[swaps_used]
-
-# 選牌模式共用的判定：挖牌與交換作用於場上沒有上鎖的牌。
+# 選牌模式共用的判定：挖牌與交換作用於場上沒有上鎖的牌，需要剩餘額度或還有次數的紙箱。
 func can_dig_card(card: Card) -> bool:
-	return status == Status.PLAYING and _movable().has(card) and (free_ready(card) or can_pay_dig())
+	return status == Status.PLAYING and _movable().has(card) and (free_ready(card) or digs_left() > 0)
 
 func can_swap_pair(a: Card, b: Card) -> bool:
 	return status == Status.PLAYING and a != b and _movable().has(a) and _movable().has(b) \
-		and (free_ready(a) or free_ready(b) or can_pay_swap())
+		and (free_ready(a) or free_ready(b) or swaps_left() > 0)
 
 func can_swap_card(card: Card) -> bool:
 	return _movable().any(func(other: Card): return can_swap_pair(card, other))
@@ -195,13 +189,12 @@ func swap(a: Vector2i, b: Vector2i) -> bool:
 	if not board.has(a) or not board.has(b) or not can_swap_pair(board[a], board[b]):
 		return false
 	var boxes: Array = [board[a], board[b]].filter(free_ready)
-	var detail := {"kind": "swap", "a": a, "b": b, "cost": swap_cost(board[a], board[b]), "boxes": boxes, "bonus": moved_bonus()}
+	var detail := {"kind": "swap", "a": a, "b": b, "boxes": boxes, "bonus": moved_bonus()}
 	transaction_started.emit("swap", detail)
 	history.append(detail)
 	board[a].bonus += detail.bonus
 	board[b].bonus += detail.bonus
 	_swap(a, b)
-	score -= detail.cost
 	_spend("swap", boxes)
 	transaction_completed.emit()
 	return true
@@ -218,7 +211,7 @@ func dig(cell: Vector2i) -> bool:
 		return false
 	var card: Card = board[cell]
 	var boxes: Array = [card] if free_ready(card) else []
-	var detail := {"kind": "dig", "cell": cell, "card": card, "cost": dig_cost(card), "boxes": boxes,
+	var detail := {"kind": "dig", "cell": cell, "card": card, "boxes": boxes,
 		"delete": dig_deletes(), "bonus": moved_bonus(), "steady": false, "razed": []}
 	detail.merge(_dig_outcome(cell), true)
 	detail.returned = not detail.delete and _can_return(card)
@@ -228,7 +221,6 @@ func dig(cell: Vector2i) -> bool:
 	_remove(cell)
 	if detail.returned:
 		hand.append(card)
-	score -= detail.cost
 	_spend("dig", boxes)
 	_gain(detail, 1)
 	transaction_completed.emit()
@@ -285,7 +277,7 @@ func _refund(action: Dictionary) -> void:
 	else:
 		digs_used -= 1
 
-# 本次結算成功的交換與挖牌，包含紙箱的免費操作；同時交換兩張紙箱算一次交換。
+# 本次結算成功的交換與挖牌，包含紙箱不消耗次數的操作；同時交換兩張紙箱算一次交換。
 func operation_count(kind: String) -> int:
 	return (swaps_used if kind == "swap" else digs_used) + free_counts[kind]
 
@@ -350,19 +342,16 @@ func undo() -> bool:
 		"trace":
 			action.card.rank = action.rank
 			action.card.suit = action.suit
-			played.erase(action.card)
 		"swap":
 			_swap(action.a, action.b)
 			board[action.a].bonus -= action.bonus
 			board[action.b].bonus -= action.bonus
-			score += action.cost
 			_refund(action)
 		"dig":
 			if action.returned:
 				hand.erase(action.card)
 			action.card.bonus -= action.bonus
 			_restore(action.cell, action.card)
-			score += action.cost
 			_refund(action)
 			_gain(action, -1)
 	transaction_completed.emit()

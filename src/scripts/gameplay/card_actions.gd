@@ -1,6 +1,6 @@
 extends Node
 
-# 選牌模式的操作與演出：挖牌、交換，以及轉換牌作用在牌或空格上。gameplay 在可操作時轉交點擊；
+# 選牌模式的操作與演出：挖牌、交換、描圖，以及轉換牌作用在牌或空格上。gameplay 在可操作時轉交點擊；
 # 動作開始時送出 started，結束時送出 finished，deal 為真時接著補牌；交換選好第一張時送出 selection_changed。
 signal started
 signal finished(deal: bool)
@@ -26,11 +26,10 @@ func setup(game: RefCounted, views: Dictionary, hand: Control, area: Control, an
 	_animator = animator
 	_economy = economy
 
-# 轉換牌模式點擊可以作用的牌即生效；其餘時候點擊手牌切換選取，挖牌與交換作用於場上可以作用的牌。
-# feedback 為真時牌型回饋進行中，只開放手牌選取。
-func request(view: Control, feedback: bool) -> void:
+# 轉換牌模式點擊可以作用的牌即生效；其餘時候點擊手牌切換選取，選取描圖紙時點擊場上的牌描圖，挖牌與交換作用於場上可以作用的牌。
+func request(view: Control) -> void:
 	if targets.kind == &"item":
-		if not feedback and targets.allows(_game, view.card):
+		if targets.allows(_game, view.card):
 			await _apply(view.card, view)
 		return
 	if _game.hand.has(view.card):
@@ -38,10 +37,10 @@ func request(view: Control, feedback: bool) -> void:
 		return
 	var cell: Vector2i = _game.board.find_key(view.card)
 	var tracer: RefCounted = _tracer()
-	if not feedback and not targets.is_active() and tracer != null and _game.can_trace(tracer, cell):
-		await _trace(tracer, view)
+	if not targets.is_active() and tracer != null and _game.can_trace(tracer, cell):
+		await trace(_views[tracer], cell)
 		return
-	if feedback or not targets.allows(_game, view.card):
+	if not targets.allows(_game, view.card):
 		return
 	if targets.kind == &"remove":
 		var money: int = _game.money
@@ -140,14 +139,16 @@ func _tracer() -> RefCounted:
 	var selected: Array = _hand.get_selected_cards()
 	return selected[0] if selected.size() == 1 and selected[0].material_rule("traces", false) else null
 
-# 描圖紙飛到目標牌上換成對方的點數與花色，再飛回手牌原本的槽位。
-func _trace(card: RefCounted, target: Control) -> void:
-	var view: Control = _views[card]
-	if not _game.trace(card, _game.board.find_key(target.card)):
+# 描圖紙到 cell 的牌上描圖再回到手牌原本的槽位，整段由手牌排版交給動作接手。點選時從選取時抬高的位置飛過去，
+# 拖曳時 release 為放開時的高度 lift 與角度 tilt；觸到目標時換上對方的點數與花色。
+func trace(view: Control, cell: Vector2i, release := {}) -> void:
+	if not _game.trace(view.card, cell):
 		return
+	_hand.hold(view)
 	started.emit()
 	_hand.clear_selection()
-	await _animator.play_place(view, target.get_global_transform_with_canvas())
-	view.set_card(card)
-	await _animator.play_place(view, _hand.card_destination(_game.hand.find(card)), true)
+	var target: Transform2D = _views[_game.board[cell]].get_global_transform_with_canvas()
+	var slot: Transform2D = _hand.card_destination(_game.hand.find(view.card))
+	await _animator.play_trace(view, target, slot, view.set_card.bind(view.card), release)
+	_hand.hold(null)
 	finished.emit(false)

@@ -23,7 +23,7 @@ func _test_run_history() -> void:
 		# First level records history before the permanent-growth cat is equipped.
 		if level == 1:
 			game.cats.ids = ["industry"]
-		game.score = game.target() + Rules.SWAP_COSTS[0] + Rules.DIG_COST
+		game.score = game.target()
 		game.place(game.hand[0], Vector2i.ZERO)
 		game.place(game.hand[0], Vector2i.RIGHT)
 		var before: Dictionary = game.preview()
@@ -32,7 +32,7 @@ func _test_run_history() -> void:
 		_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT), "Exchange succeeds")
 		_check(game.cat_state().operations == confirmed + 1, "Exchange counts once for two swapped cards")
 		game.undo()
-		_check(game.preview() == before and game.score == balance, "Undo restores score, counters and exact preview")
+		_check(game.preview() == before and game.score == balance, "Undo restores counters and exact preview")
 		game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 		game.dig(Vector2i.RIGHT)
 		_check(game.cat_state().operations == confirmed + 2, "Dig adds one pending operation")
@@ -79,9 +79,11 @@ func _test_capacity() -> void:
 	_check(game.can_place(game.hand[0], Vector2i(limit - 1, 0)), "Compact board accepts cards below its modified limit")
 	_fill_board(game, limit)
 	_check(not game.can_place(game.hand[0], Vector2i(limit, 0)), "Compact board rejects cards at its modified limit")
-	game.score = Rules.DIG_COST - 1 - game.preview().total
+	for card in game.board.values():
+		card.set_material("chain")
+	game.score = -game.preview().total
 	game.settle()
-	_check(game.status == Run.Status.LOST, "Full compact board without an affordable dig loses")
+	_check(game.status == Run.Status.LOST, "Full compact board of chained cards loses")
 	game.start(Rules.TEST_SEED, ["compact"])
 	_fill_board(game, game.board_limit())
 	game.score = game.target()
@@ -100,7 +102,7 @@ func _test_current_amounts() -> void:
 	_check_current_amounts(game, expected)
 	game.board = {Vector2i.ZERO: Card.new(8, 0), Vector2i.RIGHT: Card.new(8, 1)}
 	game.played = game.board.values()
-	game.score = game.target() + Rules.SWAP_COSTS[0] + Rules.DIG_COST
+	game.score = game.target()
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	expected.industry += Catalog.CARDS.industry.value
 	_check_current_amounts(game, expected)

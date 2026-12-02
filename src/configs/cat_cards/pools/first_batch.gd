@@ -64,8 +64,8 @@ const CARDS = {
 		"name": "Copy Cat",
 		"rarity": "SSR",
 		"stage": "rule",
-		"text": "每一關開始時變成左側的貓牌。",
-		"rules": {"copy": "left"},
+		"text": "每一關開始時變成上一張貓牌。",
+		"rules": {"copy": "previous"},
 	},
 	"pairs": {
 		"name": "成雙貓",

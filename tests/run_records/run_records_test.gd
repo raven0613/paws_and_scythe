@@ -42,7 +42,6 @@ func _test_actions() -> void:
 	var original: Array = log.document().initial_state.hand.duplicate()
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
-	game.score = Rules.SWAP_COSTS[0]
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	game.undo()
 	game.discard([game.hand[0]])

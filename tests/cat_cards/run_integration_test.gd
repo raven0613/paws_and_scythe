@@ -22,7 +22,6 @@ func _init() -> void:
 	game.start(Rules.TEST_SEED, ["peace", "growth"])
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
-	game.score = Rules.DIG_COST + Rules.SWAP_COSTS[0]
 	var before: Dictionary = game.preview()
 	_check(game.dig(Vector2i.RIGHT), "Dig available")
 	_check(not game.preview().events.any(func(event): return event.source == "peace"), "Dig removes untouched activation")

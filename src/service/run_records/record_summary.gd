@@ -25,8 +25,7 @@ func record(event: Dictionary, before: Dictionary, after: Dictionary, definition
 	var level: int = after.level if event.kind in ["start", "advance"] else before.level
 	if not _levels.has(level):
 		_levels[level] = {"level": level, "target": after.target, "settlements": 0,
-			"gross_score": 0.0, "score_cost": 0.0, "score_refund": 0.0,
-			"score": 0.0, "status": "playing", "patterns": [], "settlement_scores": [],
+			"gross_score": 0.0, "score": 0.0, "status": "playing", "patterns": [], "settlement_scores": [],
 			"cats_start": after.cats, "cats_end": after.cats, "cats": {}, "actions": {},
 			"income": {"reward": 0, "sale": 0, "conversion": 0, "components": {}}, "expenses": {"purchase": 0, "reroll": 0}}
 	var row: Dictionary = _levels[level]
@@ -36,12 +35,9 @@ func record(event: Dictionary, before: Dictionary, after: Dictionary, definition
 	if event.kind in ["place", "swap", "dig", "discard", "undo"]:
 		_action(_totals.actions, event.kind, 1, 1)
 		_action(row.actions, event.kind, 1, 1)
-	if event.kind in ["swap", "dig"]:
-		row.score_cost += event.detail.cost
 	if event.kind == "undo":
 		_action(_totals.actions, event.detail.action.kind, 0, -1)
 		_action(row.actions, event.detail.action.kind, 0, -1)
-		row.score_refund += event.detail.action.get("cost", 0)
 	_money(_totals.money, row, event, after)
 	_items(_totals.items, event)
 	if event.kind == "settle":

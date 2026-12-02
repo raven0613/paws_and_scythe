@@ -124,6 +124,14 @@ func reveal(index: int) -> Tween:
 	motion.finished.connect(_finish_reveal)
 	return motion
 
+# 進行中的退場、遞補與冒出直接到位，等待冒出的列立即顯示。
+func finish_transition() -> void:
+	_animator.finish()
+	for row in _rows:
+		row.show()
+	_transitioning = false
+	_layout_rows()
+
 func _finish_reveal() -> void:
 	_transitioning = false
 	_layout_rows()

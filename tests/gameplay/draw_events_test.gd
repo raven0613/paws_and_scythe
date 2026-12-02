@@ -14,9 +14,8 @@ func _init() -> void:
 		_check(game.last_draw[index].remaining == game.deck.cards.size() - index - 1, "Draw events record actual remaining deck count")
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
-	game.score = Config.SWAP_COSTS[0] + Config.DIG_COST
-	_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT), "Funded swap succeeds")
-	_check(game.dig(Vector2i.RIGHT), "Funded dig succeeds")
+	_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT), "Swap succeeds")
+	_check(game.dig(Vector2i.RIGHT), "Dig succeeds")
 	game.settle()
 	_check(game.money == Config.STARTING_MONEY, "Paid board operations consume score, preserving money")
 	_check(game.last_draw.size() == 2, "Settlement only records refill cards")

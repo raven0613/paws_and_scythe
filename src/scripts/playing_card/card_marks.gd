@@ -1,7 +1,7 @@
 extends Node2D
 
 # 正式素材完成前的材質與印章標示：材質以內框與右上角的標示字呈現，印章依蓋上的先後以左下角的圓形徽記與標示字呈現。
-# 電池的徽記顯示剩下的次數；用過本次免費操作的紙箱標示字轉為暗色，吸收過的黑洞徽記轉為暗色。
+# 電池的徽記顯示剩下的次數；本次結算用過次數的紙箱標示字轉為暗色，吸收過的黑洞徽記轉為暗色。
 const Config = preload("res://src/configs/playing_card/playing_card_config.gd")
 const Materials = preload("res://src/configs/card_marks/material_catalog.gd")
 const Seals = preload("res://src/configs/card_marks/seal_catalog.gd")

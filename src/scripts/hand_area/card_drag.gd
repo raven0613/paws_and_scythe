@@ -1,6 +1,6 @@
 extends Node
 
-# 拖曳放牌：由共用的 card_carry 拿起手牌，浮起後跟隨游標並擺動；游標靠近合法待放格時鎖定該格、牌面下壓並往格子靠攏。
+# 拖曳放牌：由共用的 card_carry 拿起手牌，浮起後跟隨游標並擺動；游標靠近合法待放格或描圖紙可以描圖的牌時鎖定該格、牌面下壓並往目標靠攏。
 # 放開時送出鎖定的落點與當下的高度及擺動角度，由落牌演出接續。
 signal released(card: Control, cell: Variant, lift: float, tilt: float)
 
@@ -29,7 +29,7 @@ func _process(delta: float) -> void:
 	_retarget(_board.drop_cell(_carry.pointer, Config.SNAP_RANGE))
 	var goal := _carry.goal()
 	if _target != null:
-		goal = goal.lerp(_carry.to_parent(_board.placement_center(_target)) - card.pivot_offset, Config.MAGNET)
+		goal = goal.lerp(_carry.to_parent(_board.drop_center(_target)) - card.pivot_offset, Config.MAGNET)
 	_carry.follow(delta, goal)
 
 func _retarget(cell: Variant) -> void:

@@ -1,6 +1,6 @@
 # 牌型成立與消失回饋
 
-牌型回饋呈現每次放牌、交換、挖牌及撤銷造成的有效牌型變化。核心操作先更新盤面與計分資料，放牌、交換及挖牌的動作完成後，由回饋排程依序處理失效列退場、保留列遞補與新牌型成立。開局、換關、結算後的資料同步直接呈現當前清單。
+牌型回饋呈現每次放牌、交換、挖牌及撤銷造成的有效牌型變化。核心操作先更新盤面與計分資料，放牌、交換及挖牌的動作完成後，由回饋排程依序處理失效列退場、保留列遞補與新牌型成立。開局、換關、結算後、發牌與道具改變的資料同步直接呈現當前清單；回饋進行中且清單依序相同時，只更新分數與說明。
 
 ## 牌型延續與順序
 
@@ -24,14 +24,20 @@ Combo 以自身中心從零放大，Back Out 帶出超越目標再回彈的幅�
 
 ## 演出期間的操作
 
-演出期間可選取手牌、查看 combo 與貓牌說明，並手動平移、縮放、重設鏡頭及切換 Auto。放牌、交換、挖牌、撤銷、結算、棄牌與貓牌排序於演出完成後恢復。主要演出期間暫停平時波動，已有的 Hover 變形平滑收整；滑過 combo 持續顯示說明，演出完成後依當時游標所在列恢復 combo 回饋與卡片 Hover 放大。視覺亂數使用獨立來源，牌庫與核心規則沿用原有狀態。
+演出期間照常操作：選取與拖曳手牌、放牌、交換、挖牌、撤銷、棄牌、轉換牌、貓點心、貓牌排序與賣出，以及手動平移、縮放、重設鏡頭及切換 Auto。新的操作只收尾受影響的部分，其餘演出繼續播放。
+
+- **Combo 清單：** 操作後的清單與進行中的清單依序是同樣的牌型與格子時，演出繼續播放，各列只更新分數與說明，例如棄牌補抽、描圖或貓點心。清單有增減、延長或順序改變時，進行中的退場、遞補與冒出直接推進到結尾，還沒冒出的列立即顯示，排隊中的牌型不再播放成立演出，再從新的清單接續退場、遞補與成立。
+- **場上卡片：** 卡牌動作開始時，這張牌若正在上浮立即歸位，再播放交換、挖牌、刪除或撤銷的動作；新成立牌型的卡片若還在上浮，同樣先歸位再重新上浮。正在播放動作的牌不參與上浮，其餘上浮中的卡片各自播完。
+- **結算：** 按下結算時，清單動畫與所有上浮中的卡片直接到位，再開始結算演出。
+
+主要演出期間暫停平時波動與卡片 Hover 放大，已有的 Hover 變形平滑收整；滑過 combo 持續顯示說明，演出完成後依當時游標所在列恢復 combo 回饋與卡片 Hover 放大。視覺亂數使用獨立來源，牌庫與核心規則沿用原有狀態。
 
 ## 元件與設定
 
-`src/service/combo/group_transition.gd` 負責牌型延續、失效與新增的純資料計算。`src/scripts/combo/combo.gd` 依配對結果維持各列實例、更新內容與計算槽位；`src/scripts/combo/combo_animator.gd` 負責 combo 出場、退場、遞補及插入時的推移與擾動；`src/scripts/combo/combo_idle_animator.gd` 負責平時波動、全體相位凍結、Hover 回饋及結算亮相的程式聚焦。Combo 條與操作按鈕共用三個動態元件：`src/scripts/motion/hover_pop.gd` 播放 Hover 的回彈放大、衰減抖動與恢復，抖動曲線來自 `src/service/motion/shake_motion.gd`；`src/scripts/motion/displacement.gd` 將排列推移與擾動結果套用至視覺節點；`src/service/motion/displacement_math.gd` 負責每側範圍、列距衰減、接續順序及兩段時間的純計算。各使用者以自己的 config 提供參數組，combo 條使用 `HOVER_PROFILE` 與 `DISTURB_PROFILE`，直向清單的擾動旋轉跟隨上下方向。`src/scripts/playing_card/group_card_animator.gd` 負責卡片依路徑上彈、微幅回落及同步歸位，位移作用於 `playing_card.tscn` 的 `visual` 子節點。`src/scripts/gameplay/group_feedback_presenter.gd` 協調各階段完成時點，`gameplay.gd` 管理操作開放範圍。
+`src/service/combo/group_transition.gd` 負責牌型延續、失效與新增，以及兩份清單是否依序相同的純資料計算。`src/scripts/combo/combo.gd` 依配對結果維持各列實例、更新內容與計算槽位，`finish_transition` 讓進行中的清單動畫直接到位；`src/scripts/combo/combo_animator.gd` 負責 combo 出場、退場、遞補及插入時的推移與擾動，並追蹤進行中的演出，收尾時以 `FINISH_STEP` 一次推進到結尾，完成時的收尾與後續流程照常接續；`src/scripts/combo/combo_idle_animator.gd` 負責平時波動、全體相位凍結、Hover 回饋及結算亮相的程式聚焦。Combo 條與操作按鈕共用三個動態元件：`src/scripts/motion/hover_pop.gd` 播放 Hover 的回彈放大、衰減抖動與恢復，抖動曲線來自 `src/service/motion/shake_motion.gd`；`src/scripts/motion/displacement.gd` 將排列推移與擾動結果套用至視覺節點；`src/service/motion/displacement_math.gd` 負責每側範圍、列距衰減、接續順序及兩段時間的純計算。各使用者以自己的 config 提供參數組，combo 條使用 `HOVER_PROFILE` 與 `DISTURB_PROFILE`，直向清單的擾動旋轉跟隨上下方向。`src/scripts/playing_card/group_card_animator.gd` 負責一組卡片依路徑上彈、微幅回落及同步歸位，位移作用於 `playing_card.tscn` 的 `visual` 子節點，每組各自一個實例，可以單張提前歸位。`src/scripts/gameplay/group_feedback_presenter.gd` 協調各階段完成時點、判斷新的清單是否改變並收尾受影響的部分；卡牌動作開始時，`card_action_animator.gd` 的 `taking` 讓這張牌先歸位，`moving` 讓正在動作的牌不參與上浮。`gameplay.gd` 管理操作開放範圍。
 
-卡片參數集中於 `src/configs/playing_card/group_animation_config.gd`，包含上彈高度、每張間隔、上升／回彈／停留／歸位時間、回彈距離及圖層。Combo 參數集中於 `src/configs/combo/combo_animation_config.gd`，包含冒出時長、伸縮、旋轉、顫抖、擾動方向的位移量與間隔、退場尺寸與時間、遞補及停穩參數。`INSERT_PUSH_DURATION` 控制插入與 Hover 的排列推移時間；`INSERT_DISTURB_COUNT`、`HOVER_DISTURB_COUNT` 分別控制每側受擾動的可見列數，預設皆為 3；`DISTURB_FALLOFF` 控制每遠一層的強度倍率，預設 0.65，作用於擾動位移與旋轉。`DISTURB_DISTANCE`、`DISTURB_TILT` 為最近上下各一列的完整強度，擾動時間與頻率維持共用設定；`IDLE_*` 控制波動幅度、週期、列間相位差與恢復時間；`HOVER_*` 控制放大倍率、放大時間、抖動位移、旋轉、頻率、衰減、離開恢復時間、上下間隙與圖層。`HOVER_PROFILE`、`DISTURB_PROFILE` 將上述數值整理成共用動態元件讀取的參數組。兩種動畫各自實作並提供完成時點，單獨調整任一動畫時，排程沿用相同的同步關係。
+卡片參數集中於 `src/configs/playing_card/group_animation_config.gd`，包含上彈高度、每張間隔、上升／回彈／停留／歸位時間、回彈距離及圖層。Combo 參數集中於 `src/configs/combo/combo_animation_config.gd`，包含冒出時長、伸縮、旋轉、顫抖、擾動方向的位移量與間隔、退場尺寸與時間、遞補及停穩參數。`INSERT_PUSH_DURATION` 控制插入與 Hover 的排列推移時間；`FINISH_STEP` 為收尾時一次推進的秒數，大於任何一段演出的長度；`INSERT_DISTURB_COUNT`、`HOVER_DISTURB_COUNT` 分別控制每側受擾動的可見列數，預設皆為 3；`DISTURB_FALLOFF` 控制每遠一層的強度倍率，預設 0.65，作用於擾動位移與旋轉。`DISTURB_DISTANCE`、`DISTURB_TILT` 為最近上下各一列的完整強度，擾動時間與頻率維持共用設定；`IDLE_*` 控制波動幅度、週期、列間相位差與恢復時間；`HOVER_*` 控制放大倍率、放大時間、抖動位移、旋轉、頻率、衰減、離開恢復時間、上下間隙與圖層。`HOVER_PROFILE`、`DISTURB_PROFILE` 將上述數值整理成共用動態元件讀取的參數組。兩種動畫各自實作並提供完成時點，單獨調整任一動畫時，排程沿用相同的同步關係。
 
-`tests/combo/group_transition_test.gd` 驗證成立、消失、同型延長／縮短、種類替換、合併、拆分、交叉牌型、列移位及有序路徑；核心測試與正式規則共用牌型名稱及順子最低長度設定。
+`tests/combo/group_transition_test.gd` 驗證成立、消失、同型延長／縮短、種類替換、合併、拆分、交叉牌型、列移位、有序路徑，以及只有分數改變時清單維持相同、延長、換序或新增時清單改變；核心測試與正式規則共用牌型名稱及順子最低長度設定。
 
 `tests/motion/displacement_math_test.gd` 以 combo 條的參數組驗證每側條數、零範圍、單側邊界、最近列完整強度、逐層衰減、接續順序、立即推移及精確終點。測試只使用純資料與核心計算。

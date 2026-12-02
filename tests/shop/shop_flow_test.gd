@@ -74,7 +74,6 @@ func _test_sell() -> void:
 	_check(game.board_limit() < Rules.BOARD_LIMIT, "Compact cat lowers the board limit")
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
-	game.score = Rules.SWAP_COSTS[0]
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	game.settle()
 	var operations: int = game.cats.totals.operations

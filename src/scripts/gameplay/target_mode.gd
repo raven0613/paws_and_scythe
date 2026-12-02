@@ -58,18 +58,17 @@ func picks_cell(game: RefCounted) -> bool:
 func _item_target(game: RefCounted) -> String:
 	return Items.target(game.items[item_index])
 
-# 可以作用的牌在 Hover 顯示的提示；交換選好第一張後，依兩張牌顯示這次交換的費用。付不起交換時，一般的牌只能與紙箱免費交換。
+# 可以作用的牌在 Hover 顯示的提示：挖牌與交換顯示剩餘次數；動到還有次數的紙箱，或交換額度用完、只能與紙箱交換時，
+# 顯示紙箱不消耗次數。交換選好第一張後，依兩張牌決定提示。
 func hint(game: RefCounted, card: RefCounted) -> String:
 	match kind:
 		&"remove":
-			var text: String = UI.FREE_DIG_HINT if game.free_ready(card) else UI.DIG_HINT % [game.dig_cost(card), game.digs_left()]
+			var text: String = UI.BOX_HINT if game.free_ready(card) else UI.DIG_HINT % game.digs_left()
 			return text + (UI.DELETE_SUFFIX if game.dig_deletes() else "")
 		&"swap":
 			var first: RefCounted = card if swap_first == null else game.board[swap_first]
-			if game.free_ready(card) or game.free_ready(first):
-				return UI.FREE_SWAP_HINT
-			if not game.can_pay_swap():
-				return UI.BOX_SWAP_HINT
-			return UI.SWAP_HINT % [game.swap_cost(first, card), game.swaps_left()]
+			if game.free_ready(card) or game.free_ready(first) or game.swaps_left() == 0:
+				return UI.BOX_HINT
+			return UI.SWAP_HINT % game.swaps_left()
 		&"item": return UI.ITEM_HINT % Items.definition(game.items[item_index]).name
 	return ""

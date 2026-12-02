@@ -40,6 +40,10 @@ func _init() -> void:
 	_check(Transition.compare([straight], [bent]).previous == [0], "Path continuity supports a future bend.")
 	_check(bent.cells == path, "Matching preserves traversal order.")
 	_check(Transition.compare([straight, pair, far], []).removed == [0, 1, 2], "Retirement preserves top-to-bottom order.")
+	_check(Transition.unchanged([straight, far], [changed, _line("straight", Rules.EXTENDED_MIN + 1, Rules.EXTENDED_MIN)]), "Score changes keep the list unchanged.")
+	_check(not Transition.unchanged([straight], [longer]), "An extension changes the list.")
+	_check(not Transition.unchanged([straight, vertical], [vertical, straight]), "A new order changes the list.")
+	_check(not Transition.unchanged([straight], [straight, pair]), "A new group changes the list.")
 	if failures == 0:
 		print("Group transition passed: continuity, replacement, merge, split, direction and traversal order.")
 	quit(int(failures > 0))

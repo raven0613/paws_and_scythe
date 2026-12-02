@@ -80,7 +80,6 @@ func _test_recycle() -> void:
 	game.place(first, Vector2i.ZERO)
 	game.place(second, Vector2i.RIGHT)
 	game.place(game.hand[0], Vector2i.LEFT)
-	game.score = Rules.DIG_COST
 	var dug: Card = game.board[Vector2i.LEFT]
 	game.dig(Vector2i.LEFT)
 	var money: int = game.money
@@ -114,7 +113,6 @@ func _test_targets() -> void:
 	var placed: Card = game.hand[0]
 	game.place(placed, Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
-	game.score = Rules.SWAP_COSTS[0] + Rules.DIG_COST
 	_check(game.can_dig_card(placed) and game.can_swap_card(placed), "Board cards can be dug and swapped")
 	_check(not game.can_dig_card(game.hand[0]) and not game.can_swap_card(game.hand[0]), "Hand cards cannot be dug or swapped")
 	_check(not game.can_use_item(0) and not game.use_item(0), "Conversion cards need a target")

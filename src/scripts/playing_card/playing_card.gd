@@ -25,7 +25,7 @@ const Seals = preload("res://src/configs/card_marks/seal_catalog.gd")
 
 var card: Card
 var description_text := ""
-# 本關狀態：撲滿已儲存的分數，以及場上紙箱是否用過本次結算的免費操作。
+# 本關狀態：撲滿已儲存的分數，以及場上紙箱是否用過本次結算不消耗次數的操作。
 var saving := 0.0
 var nugget := 0
 var box_state := ""
@@ -97,11 +97,11 @@ func set_card(value: Card) -> void:
 	description_text = ""
 	refresh_marks()
 
-# 材質、印章與印章次數改變後重畫標示；box_spent 為場上紙箱已用過本次結算的免費操作。
+# 材質、印章與印章次數改變後重畫標示；box_spent 為場上紙箱已用過本次結算不消耗次數的操作。
 func refresh_marks(box_spent := false) -> void:
 	_card_marks.show_marks(card, box_spent)
 
-# saving 為撲滿已儲存的分數，nugget 為金礦已累積的金錢；box 為場上紙箱的免費操作狀態，-1 不在場上或不是紙箱、0 已使用、1 可用。
+# saving 為撲滿已儲存的分數，nugget 為金礦已累積的金錢；box 為場上紙箱本次結算的次數狀態，-1 不在場上或不是紙箱、0 已使用、1 可用。
 func set_status(saving_value: float, nugget_value: int, box: int) -> void:
 	saving = saving_value
 	nugget = nugget_value

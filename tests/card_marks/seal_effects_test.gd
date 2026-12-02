@@ -139,7 +139,6 @@ func _test_magnet() -> void:
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	var magnet: Card = game.board[Vector2i.ZERO]
 	magnet.stamp("magnet")
-	game.score = Rules.DIG_COST
 	game.dig(Vector2i.ZERO)
 	_check(game.hand.has(magnet) and not game.reserved_cards().has(magnet), "A dug magnet returns to the hand")
 	_check(game.undo() and game.board[Vector2i.ZERO] == magnet and not game.hand.has(magnet), "Undo puts the magnet back")
@@ -176,7 +175,6 @@ func _test_anchor() -> void:
 	game.undo()
 	_check(game.can_place(game.hand[0], Vector2i.ZERO), "Undoing back to the start reopens the start cell")
 	game.place(game.hand[0], Vector2i(3, 0))
-	game.score = Rules.DIG_COST
 	game.dig(Vector2i(3, 0))
 	_check(not game.can_place(game.hand[0], Vector2i.ZERO), "A board of anchors keeps the start cell closed")
 	game.start(Rules.TEST_SEED)

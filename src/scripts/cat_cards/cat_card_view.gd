@@ -58,11 +58,13 @@ func _hover_content() -> Array:
 	if cat_id.is_empty():
 		return ["", ""]
 	var definition: Dictionary = Catalog.CARDS[form_id]
-	return ["%s / %s" % [definition.name, definition.rarity], description_text]
+	var title: String = definition.name if form_id == cat_id else Config.FORM_NAME_TEXT % [definition.name, Catalog.CARDS[cat_id].name]
+	return ["%s / %s" % [title, definition.rarity], description_text]
 
 # potency 為持有位置的效益倍數：說明與目前加成顯示調整後的數值，效果說明後方標示加倍或減半。
-# 變身中的 Copy Cat 以對象的卡面、名稱與說明呈現；維持原樣時以 upcoming 列出下一關會變成的貓牌。
-func configure(id: String, state: Dictionary, potency := 1.0, upcoming := "") -> void:
+# 變身中的 Copy Cat 以對象的卡面、稀有度與說明呈現，名稱後方標示 Copy Cat；維持原樣時以 upcoming 列出下一關的形態，
+# 格式見 cat_forms.gd 的 upcoming。
+func configure(id: String, state: Dictionary, potency := 1.0, upcoming := {}) -> void:
 	cat_id = id
 	var forms: Dictionary = state.get("forms", {})
 	form_id = Forms.card(id, forms)
@@ -77,7 +79,8 @@ func configure(id: String, state: Dictionary, potency := 1.0, upcoming := "") ->
 		var current: String = Config.CURRENT_AMOUNT_TEXT if definition.op == "add" else Config.CURRENT_MULTIPLIER_TEXT
 		description_text += "\n" + current % Numbers.precise(amount)
 	if not upcoming.is_empty():
-		description_text += "\n" + Config.NEXT_FORM_TEXT % Catalog.CARDS[upcoming].name
+		var form: String = Config.NO_FORM_TEXT if upcoming.form.is_empty() else Catalog.CARDS[upcoming.form].name
+		description_text += "\n" + (Config.SAME_FORM_TEXT if upcoming.same else Config.NEXT_FORM_TEXT) % form
 
 static func _potency_tag(potency: float) -> String:
 	if potency == 1.0:

@@ -26,6 +26,8 @@ const REFLOW_INTERVAL = 0.08
 const SETTLE_DURATION = 0.16
 const SETTLE_DISTANCE = 1.5
 const SETTLE_CYCLES = 1.5
+# 演出期間清單再次改變時，進行中的退場、遞補與冒出以 FINISH_STEP 秒一次推進到結尾；需大於任何一段演出的長度。
+const FINISH_STEP = 60.0
 
 # 插入時的排列推移與 DISTURB 疊加，各自使用自己的時長。
 const INSERT_PUSH_DURATION = 0.25

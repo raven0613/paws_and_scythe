@@ -60,7 +60,6 @@ func _test_culling() -> void:
 	game.level = Rules.LEVEL_TARGETS.size()
 	for x in 3:
 		game.place(game.hand[0], Vector2i(x, 0))
-	game.score = Rules.DIG_COST * Rules.DIGS * 2
 	var first: Card = game.board[Vector2i.ZERO]
 	_check(game.dig_deletes() and game.dig(Vector2i.ZERO) and not game.dig_deletes(), "Only the first dig deletes")
 	_check(game.undo() and game.dig_deletes(), "Undo returns the first dig")

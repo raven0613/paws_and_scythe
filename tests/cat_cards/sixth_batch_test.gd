@@ -34,7 +34,6 @@ func _test_streaks() -> void:
 	var group: Dictionary = game.preview().groups[0]
 	_check(group.streak == 1 and group.stood == 1, "A settled pair keeps its streaks")
 	_check(is_equal_approx(group.score, group.original_score + Catalog.CARDS.rooted.value), "The rooted bonus follows the position streak")
-	game.score = Rules.SWAP_COSTS[0]
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	group = game.preview().groups[0]
 	_check(group.streak == 1 and group.stood == 0 and group.score == group.original_score, "Swapping within the pair resets only the position streak")
@@ -56,7 +55,6 @@ func _test_steadfast() -> void:
 	_check(result.events.any(func(e): return e.source == "steadfast" and e.amount == Catalog.CARDS.steadfast.value), "The bonus counts in this settlement")
 	_stray(game, Vector2i(3, 0), FIXTURE_RANK + 5)
 	game.settle()
-	game.score = Rules.DIG_COST
 	game.dig(Vector2i(2, 0))
 	_check(game.cat_state().intact_settlements == 1, "Breaking the three loses this settlement")
 	game.undo()
@@ -72,7 +70,6 @@ func _test_aging() -> void:
 	game.settle()
 	var aging: float = Catalog.CARDS.old_tree.value
 	_check(is_equal_approx(game.preview().groups[0].original_score, base * aging * aging), "Two settlements compound the score")
-	game.score = Rules.DIG_COST
 	game.dig(Vector2i.RIGHT)
 	_stray(game, Vector2i.RIGHT, FIXTURE_RANK)
 	_check(game.preview().groups.all(func(g): return g.aging == 1.0), "A broken group starts over")
@@ -105,7 +102,6 @@ func _test_handy() -> void:
 	var game := _game(["handy"])
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	_stray(game, Vector2i(2, 0), FIXTURE_RANK + 3)
-	game.score = Rules.DIG_COST * Rules.DIGS
 	game.dig(Vector2i(2, 0))
 	_check(game.cat_state().steady_digs == 1, "Digging a stray card keeps the groups")
 	game.undo()
@@ -122,7 +118,6 @@ func _test_demolition() -> void:
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	game.settle()
 	var score: float = game.preview().groups[0].original_score
-	game.score = Rules.DIG_COST * Rules.DIGS
 	game.dig(Vector2i.RIGHT)
 	_check(is_equal_approx(game.cat_state().razed_score, score), "Breaking a settled group records its score")
 	game.undo()
@@ -142,7 +137,6 @@ func _test_seasoned() -> void:
 	var a: Card = game.board[Vector2i.ZERO]
 	var b: Card = game.board[Vector2i.RIGHT]
 	var bonus: int = Catalog.CARDS.seasoned.rules.moved_bonus
-	game.score = Rules.SWAP_COSTS[0] + Rules.DIG_COST
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	_check(a.bonus == bonus and b.bonus == bonus, "Swapped cards gain the bonus")
 	game.dig(Vector2i.ZERO)
@@ -158,7 +152,6 @@ func _test_shifter() -> void:
 	_stray(game, Vector2i.RIGHT, FIXTURE_RANK + 2)
 	_stray(game, Vector2i(2, 0), FIXTURE_RANK)
 	game.settle()
-	game.score = Rules.SWAP_COSTS[0]
 	game.swap(Vector2i.RIGHT, Vector2i(2, 0))
 	var pair: Dictionary = game.preview().groups[0]
 	_check(pair.fresh and pair.moved and is_equal_approx(pair.score, pair.original_score * Catalog.CARDS.shifter.value), "A pair formed by a swap doubles")

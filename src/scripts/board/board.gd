@@ -29,6 +29,8 @@ var _rings := 0
 var _start := false
 # 選取或拖曳的牌可以疊放上去的幽靈所在格，以待放格顯示在幽靈上方。
 var _coverable: Array[Vector2i] = []
+# 拖曳描圖紙時可以描圖的場上牌所在格，牌本身作為落點。
+var _traceable: Array[Vector2i] = []
 
 func _ready() -> void:
 	_camera = Camera.new()
@@ -65,6 +67,9 @@ func set_coverable(cells: Array[Vector2i]) -> void:
 	if cells != _coverable:
 		_coverable = cells
 		_refresh_placements()
+
+func set_traceable(cells: Array[Vector2i]) -> void:
+	_traceable = cells
 
 # 被壓住的幽靈放在牌下方的圖層，依 BURIED_OFFSET 錯開露出一角，不接受點選。
 func show_buried(views: Dictionary) -> void:
@@ -163,32 +168,47 @@ func has_active_placement_at(point: Vector2) -> bool:
 			return true
 	return false
 
-# 拖曳放牌的落點：point 位於可見背景時，取中心距離在 reach 倍格子對角線以內且最近的合法待放格。
+# 拖曳放牌的落點：point 位於可見背景時，取中心距離在 reach 倍格子對角線以內且最近的合法待放格或可以描圖的場上牌。
 func drop_cell(point: Vector2, reach: float) -> Variant:
 	if not allows_camera_at(point):
 		return null
+	var targets := {}
+	for cell in _placements:
+		if not _placements[cell].disabled:
+			targets[cell] = _placements[cell]
+	for cell in _traceable:
+		targets[cell] = _cards[cell]
 	var result: Variant = null
 	var nearest := INF
-	for cell in _placements:
-		var placement: Control = _placements[cell]
-		var distance := placement_center(cell).distance_to(point)
-		var limit := placement.get_global_transform_with_canvas().get_scale().x * placement.size.length() * reach
-		if not placement.disabled and distance <= limit and distance < nearest:
+	for cell in targets:
+		var target: Control = targets[cell]
+		var distance := _center(target).distance_to(point)
+		var limit := target.get_global_transform_with_canvas().get_scale().x * target.size.length() * reach
+		if distance <= limit and distance < nearest:
 			result = cell
 			nearest = distance
 	return result
 
-func placement_center(cell: Vector2i) -> Vector2:
-	var placement: Control = _placements[cell]
-	return placement.get_global_transform_with_canvas() * (placement.size / 2)
+func drop_center(cell: Vector2i) -> Vector2:
+	return _center(_placements[cell] if _placements.has(cell) else _cards[cell])
 
-# 拖曳中鎖定的待放格放大並亮起，cell 為 null 時解除。
+static func _center(target: Control) -> Vector2:
+	return target.get_global_transform_with_canvas() * (target.size / 2)
+
+# 拖曳中鎖定的待放格放大並亮起，鎖定可以描圖的牌時牌面亮起；cell 為 null 時解除。
 func set_drop_target(cell: Variant) -> void:
-	if _drop_target != null and _placements.has(_drop_target):
-		_placements[_drop_target].set_drop_target(false)
+	if _drop_target != null:
+		_mark_drop_target(_drop_target, false)
 	_drop_target = cell
 	if cell != null:
-		_placements[cell].set_drop_target(true)
+		_mark_drop_target(cell, true)
+
+func _mark_drop_target(cell: Vector2i, marked: bool) -> void:
+	if _placements.has(cell):
+		_placements[cell].set_drop_target(marked)
+	elif _cards.has(cell):
+		var card: Control = _cards[cell]
+		card.set_marks(card.mark_colors, marked)
 
 func tap_at(point: Vector2) -> void:
 	for card in _cards.values():

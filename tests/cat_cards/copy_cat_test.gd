@@ -13,6 +13,7 @@ var failures := 0
 
 func _init() -> void:
 	_test_assign()
+	_test_upcoming()
 	_test_definition()
 	_test_rules()
 	_test_loadout()
@@ -22,10 +23,18 @@ func _init() -> void:
 	quit(1 if failures else 0)
 
 func _test_assign() -> void:
-	_check(Forms.assign(["matching", "copy"]) == {"copy": "matching"}, "Copy Cat becomes the cat on its left")
+	_check(Forms.assign(["matching", "copy"]) == {"copy": "matching"}, "Copy Cat becomes the previous cat")
 	_check(Forms.assign(["copy", "matching"]).is_empty(), "The first position keeps Copy Cat unchanged")
 	_check(Forms.assign(["peace", "matching", "copy", "combo", "growth"]).copy == "matching", "The first lower card copies the last upper card")
 	_check(Forms.card("copy", {"copy": "matching"}) == "matching" and Forms.card("matching", {}) == "matching", "Card IDs follow the current form")
+
+# 維持原樣的 Copy Cat 列出下一關的形態：排在第一位時沒有對象，與上一關變成的貓牌相同時維持；變身中的 Copy Cat 不列出。
+func _test_upcoming() -> void:
+	_check(Forms.upcoming(["copy", "matching"], {}, "") == {"copy": {"form": "", "same": false}}, "The first position has no next form")
+	_check(Forms.upcoming(["matching", "copy"], {}, "matching").copy == {"form": "matching", "same": true}, "The same cat keeps the form")
+	_check(Forms.upcoming(["combo", "copy"], {}, "matching").copy == {"form": "combo", "same": false}, "Another cat changes the form")
+	_check(Forms.upcoming(["matching", "copy"], {"copy": "matching"}, "matching").is_empty(), "A transformed Copy Cat lists nothing")
+	_check(Forms.upcoming(["matching", "combo"], {}, "").is_empty(), "Other cats list nothing")
 
 func _test_definition() -> void:
 	var forms := {"copy": "industry"}
@@ -66,6 +75,12 @@ func _test_loadout() -> void:
 	cats.reorder(["industry", "copy"])
 	cats.begin_level(0)
 	_check(cats.form_starts.operations == 5, "A broken streak starts the count again")
+	cats.commit({"operations": 4})
+	cats.finish_level()
+	cats.reorder(["copy", "industry"])
+	cats.reorder(["industry", "copy"])
+	cats.begin_level(0)
+	_check(cats.form_starts.operations == 5, "Reordering between levels keeps the count when the final form matches")
 	cats.remove("copy")
 	_check(cats.forms.is_empty(), "Selling Copy Cat removes its form")
 
@@ -91,13 +106,12 @@ func _test_level_cycle() -> void:
 	game.settle()
 	game.reorder_cats(["matching", "copy"])
 	game.advance()
-	_check(game.cat_state().forms == {"copy": "matching"}, "The next level copies the left cat again")
+	_check(game.cat_state().forms == {"copy": "matching"}, "The next level copies the previous cat again")
 
 # Copy Cat 連續變成勤勞貓時累積接著計算。
 func _test_level_operations() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED, ["industry", "copy"])
-	game.score = Rules.DIG_COST
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.dig(Vector2i.ZERO)
 	_check(game.cat_state().operations == 1 and game.cat_state().copied_operations == 1, "Pending operations count for both totals")

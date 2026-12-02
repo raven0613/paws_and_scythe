@@ -42,19 +42,18 @@ func _ready() -> void:
 		add_child(_drag)
 	_update_layout()
 
-# 持有清單、排序或張數改變時重新設定卡面，Hover 立即反映新排別的效益標示。
-func show_loadout(ids: Array, state: Dictionary) -> void:
+# 持有清單、排序或張數改變時重新設定卡面，Hover 立即反映新排別的效益標示；copied 為 Copy Cat 上一關變成的貓牌。
+func show_loadout(ids: Array, state: Dictionary, copied: String) -> void:
 	_menu.close()
 	_follow_ids(ids)
 	_ids = ids.duplicate()
 	card_count = ids.size()
 	var forms: Dictionary = state.get("forms", {})
 	var potency := Modifiers.potency(ids, forms)
-	var upcoming := Forms.assign(ids)
+	var upcoming := Forms.upcoming(ids, forms, copied)
 	for index in ids.size():
 		var id: String = ids[index]
-		var next: String = "" if forms.has(id) else upcoming.get(id, "")
-		_cards.get_child(index).configure(id, state, potency[id], next)
+		_cards.get_child(index).configure(id, state, potency[id], upcoming.get(id, {}))
 	HoverInfo.refresh()
 
 func set_interaction_enabled(enabled: bool) -> void:

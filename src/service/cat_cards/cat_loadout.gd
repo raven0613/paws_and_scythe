@@ -64,7 +64,7 @@ func begin_level(deletions: int) -> void:
 	settlements = 0
 	forms = Forms.assign(ids)
 	var form: String = "" if forms.is_empty() else forms.values()[0]
-	if form.is_empty() or form != copied:
+	if not Forms.continues(form, copied):
 		form_starts = totals.duplicate()
 		form_starts.deletions = deletions
 	copied = form

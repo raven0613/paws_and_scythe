@@ -1,5 +1,8 @@
 extends Node
 
+# 放牌、交換、挖牌、棄牌、刪除與撤銷的卡牌動作。每張牌開始動作前送出 taking，讓其他演出先交回這張牌；
+# 從開始動作到交回原容器排版，moving 為真。
+signal taking(card: Control)
 signal _together_finished
 
 const Config = preload("res://src/configs/playing_card/action_animation_config.gd")
@@ -10,6 +13,7 @@ const DigMotion = preload("res://src/service/playing_card/dig_motion.gd")
 const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
 var _dig_paths: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+var _moving: Dictionary = {}
 
 func _ready() -> void:
 	_rng.randomize()
@@ -17,16 +21,18 @@ func _ready() -> void:
 func clear_paths() -> void:
 	_dig_paths.clear()
 
+func moving(card: Control) -> bool:
+	return _moving.has(card)
+
 func play_place(card: Control, destination: Transform2D, undo := false) -> void:
 	var pose := _capture(card)
-	var target: Transform2D = card.get_parent().get_global_transform_with_canvas().affine_inverse() * destination
-	var target_position := target * card.pivot_offset - card.pivot_offset
+	var target := _local(card, destination)
 	var duration: float = Config.UNDO_PLACE_DURATION if undo else Config.PLACE_FLIGHT_DURATION
 	var enabled: bool = FlightConfig.UNDO_PLACE_ENABLED if undo else FlightConfig.PLACE_ENABLED
 	var landing: Dictionary = FlightConfig.LIGHT_LANDING if undo else FlightConfig.PLACE_LANDING
 	var flight := Flight.new(card, duration, enabled, landing)
 	var timeline := create_tween().set_parallel()
-	var move := _place_progress.bind(card, pose, target_position, target.get_scale(), target.get_rotation(), flight)
+	var move := _place_progress.bind(card, pose, target.position, target.scale, target.rotation, flight)
 	timeline.tween_method(move, 0.0, 1.0, duration)
 	flight.land(timeline, duration)
 	await timeline.finished
@@ -38,18 +44,48 @@ func play_place(card: Control, destination: Transform2D, undo := false) -> void:
 # returning 為飛回手牌槽位並播放輕量回彈。第一幀在呼叫當下套用，與拖曳最後的姿態無縫銜接。
 func play_drop(card: Control, destination: Transform2D, lift: float, tilt: float, returning := false) -> void:
 	var pose := _capture(card)
-	var target: Transform2D = card.get_parent().get_global_transform_with_canvas().affine_inverse() * destination
-	var target_position := target * card.pivot_offset - card.pivot_offset
+	var target := _local(card, destination)
 	var duration: float = Config.DRAG_RETURN_DURATION if returning else Config.DROP_DURATION
 	var landing: Dictionary = FlightConfig.LIGHT_LANDING if returning else FlightConfig.PLACE_LANDING
 	var flight := Flight.new(card, duration, FlightConfig.DROP_ENABLED, landing)
-	var move := _drop_progress.bind(card, pose, target_position, target.get_scale(), target.get_rotation(), lift, tilt, flight)
+	var move := _drop_progress.bind(card, pose, target.position, target.scale, target.rotation, lift, tilt, flight)
 	move.call(0.0)
 	var timeline := create_tween().set_parallel()
 	timeline.tween_method(move, 0.0, 1.0, duration)
 	flight.land(timeline, duration)
 	await timeline.finished
 	flight.finish()
+	_restore(card, pose)
+
+# 描圖是一段連續的動作：描圖紙以放牌的飛行到達 destination 的牌上，拖曳放開時 release 提供放開的高度 lift 與角度 tilt，
+# 改由放開的姿態以落牌的動作拍下；觸到的瞬間呼叫 touched 換上牌面並播放放牌的落地回彈，再從目標牌上以撤銷出牌的飛行回到手牌槽位 slot。
+func play_trace(card: Control, destination: Transform2D, slot: Transform2D, touched: Callable, release := {}) -> void:
+	var pose := _capture(card)
+	var target := _local(card, destination)
+	var dropped := not release.is_empty()
+	var duration: float = Config.DROP_DURATION if dropped else Config.PLACE_FLIGHT_DURATION
+	var enabled: bool = FlightConfig.DROP_ENABLED if dropped else FlightConfig.PLACE_ENABLED
+	var flight := Flight.new(card, duration, enabled, FlightConfig.PLACE_LANDING)
+	var move: Callable
+	if dropped:
+		move = _drop_progress.bind(card, pose, target.position, target.scale, target.rotation, release.lift, release.tilt, flight)
+		move.call(0.0)
+	else:
+		move = _place_progress.bind(card, pose, target.position, target.scale, target.rotation, flight)
+	var timeline := create_tween().set_parallel()
+	timeline.tween_method(move, 0.0, 1.0, duration)
+	timeline.tween_callback(touched).set_delay(duration)
+	flight.land(timeline, duration)
+	await timeline.finished
+	flight.finish()
+	var touch := {"position": card.position, "rotation": card.rotation, "scale": card.scale}
+	var home := _local(card, slot)
+	var back := Flight.new(card, Config.UNDO_PLACE_DURATION, FlightConfig.UNDO_PLACE_ENABLED, FlightConfig.LIGHT_LANDING)
+	timeline = create_tween().set_parallel()
+	timeline.tween_method(_place_progress.bind(card, touch, home.position, home.scale, home.rotation, back), 0.0, 1.0, Config.UNDO_PLACE_DURATION)
+	back.land(timeline, Config.UNDO_PLACE_DURATION)
+	await timeline.finished
+	back.finish()
 	_restore(card, pose)
 
 func play_swap(first: Control, second: Control, undo := false) -> void:
@@ -165,6 +201,8 @@ func play_discard(cards: Array[Control]) -> void:
 		_restore(cards[index], poses[index])
 
 func _capture(card: Control) -> Dictionary:
+	taking.emit(card)
+	_moving[card] = true
 	var pose := {"position": card.position, "rotation": card.rotation,
 		"scale": card.scale, "modulate": card.modulate, "z_index": card.z_index}
 	card.selection_enabled = false
@@ -172,7 +210,13 @@ func _capture(card: Control) -> Dictionary:
 	card.z_index = Config.FLIGHT_LAYER
 	return pose
 
+# destination 換算成卡牌父節點座標中的左上角位置、縮放與角度。
+static func _local(card: Control, destination: Transform2D) -> Dictionary:
+	var target: Transform2D = card.get_parent().get_global_transform_with_canvas().affine_inverse() * destination
+	return {"position": target * card.pivot_offset - card.pivot_offset, "scale": target.get_scale(), "rotation": target.get_rotation()}
+
 func _restore(card: Control, pose: Dictionary) -> void:
+	_moving.erase(card)
 	card.position = pose.position
 	card.rotation = pose.rotation
 	card.scale = pose.scale
