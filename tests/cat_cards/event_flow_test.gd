@@ -26,7 +26,7 @@ func _init() -> void:
 		for i in sample % (Catalog.MAX_EQUIPPED + 1):
 			selected.append(ids.pop_at(rng.randi_range(0, ids.size() - 1)))
 		var raw := Scoring.evaluate(board, board.values(), Modifiers.extended_min(selected))
-		var result := Resolver.resolve(raw, board, selected, {"hand_count": rng.randi_range(0, Rules.HAND_LIMIT), "settlements": sample % Rules.SETTLEMENTS, "operations": sample, "discards_used": sample % Rules.DISCARDS, "discards_left": Rules.DISCARDS - sample % Rules.DISCARDS})
+		var result := Resolver.resolve(raw, board, selected, {"hand_count": rng.randi_range(0, Rules.HAND_LIMIT), "settlements": sample % Rules.SETTLEMENTS, "steady_digs": sample % Rules.DIGS, "discards_used": sample % Rules.DISCARDS, "discards_left": Rules.DISCARDS - sample % Rules.DISCARDS})
 		_replay(result)
 		_check_order(result, selected)
 		_check(result.combo == result.groups.filter(func(g): return g.scoring).size(), "Combo counts eligible scoring groups")

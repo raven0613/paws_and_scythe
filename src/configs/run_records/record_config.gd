@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCHEMA_VERSION = 10
+const SCHEMA_VERSION = 11
 const INLINE_JSON_WIDTH = 135
 const DIRECTORY = "user://run_records"
 const EXPORT_LABEL = "匯出本場 JSON"

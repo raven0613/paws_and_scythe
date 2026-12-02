@@ -1,6 +1,6 @@
 # 貓牌發動演出
 
-結算中每次貓牌發動時，來源卡片放大並傾斜，同時從卡片中央拋出本次加成的數字標籤，標籤到位後目標才開始跑數字。外觀參考 `src/assets/ref/cat_card_active.png` 與 `src/assets/ref/gameplay.png` 左下角。計分規則見 [貓牌系統](cat_card.md)，結算整體節奏見 [結算分數演出](settlement.md)。
+結算中每次貓牌發動時，來源卡片放大並傾斜，同時從卡片中央拋出本次加成的數字標籤，標籤到位後目標才開始跑數字。過關時成長的守成貓與歷練貓沿用同一段發動演出，標籤顯示這次增加的數值，見 [貓牌系統](cat_card.md#過關時的成長)。外觀參考 `src/assets/ref/cat_card_active.png` 與 `src/assets/ref/gameplay.png` 左下角。計分規則見 [貓牌系統](cat_card.md)，結算整體節奏見 [結算分數演出](settlement.md)。
 
 ## 時間軸
 

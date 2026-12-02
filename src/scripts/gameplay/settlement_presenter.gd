@@ -13,9 +13,9 @@ const Celebration = preload("res://src/service/score/celebration_math.gd")
 const Feel = preload("res://src/configs/score/celebration_config.gd")
 const OdometerConfig = preload("res://src/configs/score/odometer_config.gd")
 const Particles = preload("res://src/scripts/score/score_particles.gd")
-const HighConfig = preload("res://src/configs/score/high_card_config.gd")
-const HighPop = preload("res://src/service/score/high_card_pop.gd")
-const HighPops = preload("res://src/scripts/score/high_card_pops.gd")
+const PopConfig = preload("res://src/configs/score/card_pop_config.gd")
+const CardPop = preload("res://src/service/score/card_pop.gd")
+const CardPops = preload("res://src/scripts/score/card_pops.gd")
 const ShowcaseConfig = preload("res://src/configs/score/showcase_config.gd")
 const ShowcaseMotion = preload("res://src/service/score/showcase_motion.gd")
 const ShowcaseCards = preload("res://src/scripts/playing_card/showcase_card_animator.gd")
@@ -48,7 +48,7 @@ func setup(score: Control, combo: Control, level: Control, cats: Control, board:
 	add_child(_showcase)
 	_particles = Particles.new()
 	canvas.add_child(_particles)
-	_pops = HighPops.new()
+	_pops = CardPops.new(PopConfig.HIGH_TEXT_COLOR, PopConfig.HIGH_OUTLINE_COLOR)
 	canvas.add_child(_pops)
 	_score.get_node("controls/skip").pressed.connect(finish)
 	_score.get_node("controls/fast").toggled.connect(_set_fast)
@@ -195,7 +195,7 @@ func _append_activation(source: Control, event: Dictionary) -> void:
 
 # 各張新出高牌依閱讀順序跳出 +N，彈完時中央接續加上該張點數；+N 在中央到位回饋開始時一起縮掉。
 func _append_high(event: Dictionary, final: bool) -> void:
-	var schedule := AwardSchedule.build(event.cards.size(), HighConfig.POP_INTERVAL, HighPop.lead())
+	var schedule := AwardSchedule.build(event.cards.size(), PopConfig.POP_INTERVAL, CardPop.lead())
 	var entries: Array = []
 	var targets: Array = []
 	var total := 0.0
@@ -203,7 +203,7 @@ func _append_high(event: Dictionary, final: bool) -> void:
 		var card: Dictionary = event.cards[index]
 		total += card.points
 		targets.append(total)
-		entries.append({"card": _board.card_at(card.cell), "points": card.points, "launch": schedule[index].launch})
+		entries.append({"card": _board.card_at(card.cell), "amount": card.points, "launch": schedule[index].launch})
 	_timeline.tween_callback(_pops.begin.bind(entries))
 	_append_relay(schedule, targets, [])
 	_timeline.parallel().tween_method(_pops.advance, 0.0, AwardSchedule.duration(schedule), AwardSchedule.duration(schedule))
@@ -296,7 +296,7 @@ func _append_central_feedback(final: bool) -> void:
 	var number: Control = _score.get_node("number")
 	_timeline.tween_method(number.feedback_progress.bind(final), 0.0, 1.0, number.feedback_duration(final))
 	if _pops_shown:
-		_timeline.parallel().tween_method(_pops.shrink, 0.0, 1.0, HighConfig.SHRINK_DURATION)
+		_timeline.parallel().tween_method(_pops.shrink, 0.0, 1.0, PopConfig.SHRINK_DURATION)
 		_pops_shown = false
 	if final:
 		_timeline.tween_interval(number.final_hold())

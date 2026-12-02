@@ -29,9 +29,8 @@ static func _base(effect: Dictionary, context: Dictionary, index: int) -> float:
 		return maxf(effect.floor, effect.value - effect.fade * maxi(0, context.scoring.size() - 1))
 	var units := 1.0
 	match effect.measure:
-		"discards_used", "discards_left", "operations", "copied_operations", "deletions", "copied_deletions", "missing_cards", \
-				"steady_digs", "copied_steady_digs", "razed_score", "copied_razed_score", \
-				"intact_settlements", "copied_intact_settlements", "high_triggers", "copied_high_triggers":
+		"discards_used", "discards_left", "deletions", "copied_deletions", "missing_cards", "steady_digs", \
+				"razed_score", "copied_razed_score", "clean_levels", "copied_clean_levels":
 			units = context.get(effect.measure, 0)
 		"stood": units = context.groups[index].stood
 		"locked_cards": units = context.facts[index].locked

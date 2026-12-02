@@ -16,6 +16,7 @@ var failures := 0
 func _init() -> void:
 	_test_streaks()
 	_test_steadfast()
+	_test_steadfast_held()
 	_test_aging()
 	_test_locksmith()
 	_test_late_bloomer()
@@ -39,27 +40,48 @@ func _test_streaks() -> void:
 	group = game.preview().groups[0]
 	_check(group.streak == 1 and group.stood == 0 and group.score == group.original_score, "Swapping within the pair resets only the position streak")
 
-# 守成貓：上次結算的牌型全部保留或升階時，這次結算的總分永久增加；每關第一次結算、上次沒有牌型或牌型被拆散時不成立。
+# 守成貓：本關有牌型得分、每次結算都保留或升階上次結算的牌型時，過關後總分永久增加，之後的結算都加上；
+# 拆散過結算的牌型或整關沒有得分牌型時不成立。
 func _test_steadfast() -> void:
+	var value: float = Catalog.CARDS.steadfast.value
 	var game := _game(["steadfast"])
-	_stray(game, Vector2i.ZERO, FIXTURE_RANK)
-	_stray(game, Vector2i.RIGHT, FIXTURE_RANK + 3)
-	_check(game.cat_state().intact_settlements == 0, "The first settlement of a level has nothing to compare")
+	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	game.settle()
-	_stray(game, Vector2i(2, 0), FIXTURE_RANK + 5)
-	_check(game.cat_state().intact_settlements == 0, "A settlement without groups gives nothing to keep")
-	game.board[Vector2i.RIGHT].rank = FIXTURE_RANK
+	_stray(game, Vector2i(2, 0), FIXTURE_RANK)
 	game.settle()
-	game.board[Vector2i(2, 0)].rank = FIXTURE_RANK
-	_check(game.cat_state().intact_settlements == 1, "Upgrading a pair to three keeps it")
-	var result: Dictionary = game.preview()
-	_check(result.events.any(func(e): return e.source == "steadfast" and e.amount == Catalog.CARDS.steadfast.value), "The bonus counts in this settlement")
+	_check(game.memory.clean(), "Upgrading a settled pair to three keeps the level clean")
 	_stray(game, Vector2i(3, 0), FIXTURE_RANK + 5)
+	_check(not game.preview().events.any(func(e): return e.source == "steadfast"), "The clearing settlement comes before the growth")
+	_clear(game)
+	_check(game.cat_state().clean_levels == 1 and game.clear_growth.cats == [{"id": "steadfast", "amount": value}], "A clean level grows once")
+	_check(game.preview().events.any(func(e): return e.source == "steadfast" and e.amount == value), "Later settlements add the growth")
+	game = _game(["steadfast"])
+	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
 	game.settle()
-	game.dig(Vector2i(2, 0))
-	_check(game.cat_state().intact_settlements == 1, "Breaking the three loses this settlement")
-	game.undo()
-	_check(game.cat_state().intact_settlements == 2, "Undo restores the kept groups")
+	game.dig(Vector2i.RIGHT)
+	_stray(game, Vector2i.RIGHT, FIXTURE_RANK + 5)
+	game.settle()
+	_stray(game, Vector2i(2, 0), FIXTURE_RANK + 3)
+	_clear(game)
+	_check(game.memory.broken and game.cat_state().clean_levels == 0 and game.clear_growth.cats.is_empty(), "Breaking a settled pair spoils the level")
+	game = _game(["steadfast"])
+	_stray(game, Vector2i.ZERO, FIXTURE_RANK)
+	_stray(game, Vector2i.RIGHT, FIXTURE_RANK + 5)
+	_clear(game)
+	_check(game.cat_state().clean_levels == 0, "A level without scoring groups gives nothing")
+
+# 守成貓只計算取得之後的過關：取得前的乾淨關卡照樣記入整局累積，但不算進守成貓；賣掉再取得時重新起算。
+func _test_steadfast_held() -> void:
+	var game := _game([])
+	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
+	_clear(game)
+	_check(game.cats.totals.clean_levels == 1 and game.clear_growth.cats.is_empty(), "Clean levels count without the cat")
+	game.cats.add("steadfast")
+	_check(game.cat_state().clean_levels == 0, "Levels before taking the cat do not count")
+	game.cats.accrue({"clean_levels": 2})
+	game.cats.remove("steadfast")
+	game.cats.add("steadfast")
+	_check(game.cat_state().clean_levels == 0, "Taking the cat again starts over")
 
 # 老樹貓：得分牌型每連續得分一次，原始分數 x1.5，上下舖依排別調整倍數；牌型被破壞後從頭計算。
 func _test_aging() -> void:
@@ -98,20 +120,27 @@ func _test_late_bloomer() -> void:
 	_check(is_equal_approx(Effects.boost("multiply", 0.5, 2.0), 0.75) and is_equal_approx(Effects.boost("multiply", 0.5, 0.5), 0.0), "Penalties shrink with doubled potency and grow with halved potency")
 	_check(is_equal_approx(Effects.boost("multiply", 2.5, 2.0), 4.0) and is_equal_approx(Effects.boost("multiply", 2.5, 0.5), 1.75), "Bonuses scale the part above one")
 
-# 巧手貓：挖掉不在牌型中的牌時組數沒有減少，Combo 倍率永久增加；撤銷時收回；挖掉牌型中的牌不算。
+# 巧手貓：挖掉結算過的得分牌型中的牌、挖完後組數沒有減少時，本次結算的 Combo 倍率增加；撤銷時收回，結算後歸零；
+# 挖掉不在結算過的牌型中的牌與讓組數減少的挖牌不算。
 func _test_handy() -> void:
 	var game := _game(["handy"])
-	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
-	_stray(game, Vector2i(2, 0), FIXTURE_RANK + 3)
-	game.dig(Vector2i(2, 0))
-	_check(game.cat_state().steady_digs == 1, "Digging a stray card keeps the groups")
-	game.undo()
-	_check(game.cat_state().steady_digs == 0, "Undo returns the steady dig")
-	game.dig(Vector2i(2, 0))
-	game.dig(Vector2i.RIGHT)
-	_check(game.cat_state().steady_digs == 1, "Breaking a pair does not count")
+	_place(game, [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(2, 0)])
+	_stray(game, Vector2i(3, 0), FIXTURE_RANK + 3)
 	game.settle()
-	_check(game.cats.totals.steady_digs == 1, "Settling commits the steady digs")
+	game.dig(Vector2i(3, 0))
+	_check(game.cat_state().steady_digs == 0, "A card outside the settled groups does not count")
+	game.dig(Vector2i(2, 0))
+	_check(game.cat_state().steady_digs == 1, "Trimming a settled three to a pair counts")
+	game.undo()
+	_check(game.cat_state().steady_digs == 0, "Undo returns the dig")
+	game.dig(Vector2i(2, 0))
+	var value: float = Catalog.CARDS.handy.value
+	_check(game.preview().events.any(func(e): return e.source == "handy" and e.target == "multiplier" and e.amount == value), "The dig raises this settlement's combo multiplier")
+	_stray(game, Vector2i(0, 1), FIXTURE_RANK + 3)
+	game.settle()
+	_check(game.cat_state().steady_digs == 0, "The count resets after the settlement")
+	game.dig(Vector2i.RIGHT)
+	_check(game.cat_state().steady_digs == 0, "Breaking the settled pair does not count")
 
 # 拆遷貓：挖牌讓結算過的牌型失效時，依失效前的原始分數累積；參與過的牌本關不再獎勵；撤銷時收回。
 func _test_demolition() -> void:
@@ -131,20 +160,45 @@ func _test_demolition() -> void:
 	var result: Dictionary = game.preview()
 	_check(result.events.any(func(e): return e.source == "demolition" and is_equal_approx(e.amount, score * Catalog.CARDS.demolition.value)), "The reward adds to the total")
 
-# 歷練貓：被交換的兩張牌與被挖掉的牌永久加分，撤銷時收回。
+# 歷練貓：過關時，場上本關交換過、也在牌型中得分過的牌永久加分，交換與得分的先後不拘；
+# 撤銷的交換、只交換或只得分的牌，以及過關時不在場上的牌不加分。
 func _test_seasoned() -> void:
 	var game := _game(["seasoned"])
 	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
+	_stray(game, Vector2i(2, 0), FIXTURE_RANK + 3)
+	_stray(game, Vector2i(3, 0), FIXTURE_RANK)
+	_stray(game, Vector2i(0, 1), FIXTURE_RANK - 3)
 	var a: Card = game.board[Vector2i.ZERO]
 	var b: Card = game.board[Vector2i.RIGHT]
-	var bonus: int = Catalog.CARDS.seasoned.rules.moved_bonus
+	var c: Card = game.board[Vector2i(2, 0)]
+	var d: Card = game.board[Vector2i(3, 0)]
+	var e: Card = game.board[Vector2i(0, 1)]
+	game.settle()
+	game.swap(Vector2i(2, 0), Vector2i(3, 0))
+	game.swap(Vector2i.ZERO, Vector2i(0, 1))
+	game.undo()
 	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
-	_check(a.bonus == bonus and b.bonus == bonus, "Swapped cards gain the bonus")
+	_stray(game, Vector2i(1, 1), FIXTURE_RANK + 4)
+	game.settle()
+	_check(game.swapped.has(c) and game.swapped.has(d) and not game.swapped.has(e), "Confirmed swaps record both cards and undone swaps record none")
+	_check(a.bonus == 0, "Swaps grant nothing before the level clears")
+	_stray(game, Vector2i(-1, 0), FIXTURE_RANK - 4)
+	_clear(game)
+	var bonus: int = Catalog.CARDS.seasoned.rules.swapped_bonus
+	_check(a.bonus == bonus and b.bonus == bonus, "Cards that scored before their swap gain the bonus")
+	_check(d.bonus == bonus, "A card that scored after its swap gains the bonus")
+	_check(c.bonus == 0 and e.bonus == 0, "Cards that only swapped or only scored gain nothing")
+	_check(game.clear_growth.cats == [{"id": "seasoned", "amount": bonus}] and game.clear_growth.cards.size() == 3, "The clear lists the cat and every trained card")
+	game = _game(["seasoned"])
+	_place(game, [Vector2i.ZERO, Vector2i.RIGHT])
+	var kept: Card = game.board[Vector2i.ZERO]
+	var dug: Card = game.board[Vector2i.RIGHT]
+	game.settle()
+	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
 	game.dig(Vector2i.ZERO)
-	_check(b.bonus == bonus * 2, "A dug card gains the bonus")
-	game.undo()
-	game.undo()
-	_check(a.bonus == 0 and b.bonus == 0, "Undo returns the bonuses")
+	_stray(game, Vector2i.ZERO, FIXTURE_RANK + 3)
+	_clear(game)
+	_check(kept.bonus == bonus and dug.bonus == 0, "A trained card that left the board gains nothing")
 
 # 挪移貓：上次結算時不存在、而且有牌換了位置的牌型分數加倍。
 func _test_shifter() -> void:
@@ -156,6 +210,11 @@ func _test_shifter() -> void:
 	game.swap(Vector2i.RIGHT, Vector2i(2, 0))
 	var pair: Dictionary = game.preview().groups[0]
 	_check(pair.fresh and pair.moved and is_equal_approx(pair.score, pair.original_score * Catalog.CARDS.shifter.value), "A pair formed by a swap doubles")
+
+# 把分數補到目標後結算，讓這次結算過關。
+func _clear(game: RefCounted) -> void:
+	game.score = game.target()
+	game.settle()
 
 func _game(cats: Array) -> RefCounted:
 	var game = Run.new()

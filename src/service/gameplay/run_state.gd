@@ -5,6 +5,7 @@ const Scoring = preload("res://src/service/gameplay/scoring.gd")
 const CatLoadout = preload("res://src/service/cat_cards/cat_loadout.gd")
 const CatRules = preload("res://src/service/cat_cards/rule_modifiers.gd")
 const CatResolver = preload("res://src/service/cat_cards/cat_resolver.gd")
+const ClearGrowth = preload("res://src/service/cat_cards/clear_growth.gd")
 const LevelReward = preload("res://src/service/level_reward/level_reward.gd")
 const Shop = preload("res://src/service/shop/shop_state.gd")
 const ShopRules = preload("res://src/configs/shop/shop_config.gd")
@@ -32,6 +33,8 @@ var layouts: Array = []
 var preset_recipe := ""
 # 最近一次過關的獎勵明細，過關時立即入帳，進入下一關時清空。
 var reward: Dictionary = {}
+# 本關過關時的貓牌成長，格式見 clear_growth.gd，進入下一關時清空。
+var clear_growth: Dictionary = {}
 var level := 1
 
 func start(seed_value: int = -1, selected_cats: Array = [], mode: String = "human", selected_items: Array = []) -> void:
@@ -65,6 +68,7 @@ func _begin_level() -> void:
 	_lay_presets()
 	hand = _draw(hand_limit)
 	reward = {}
+	clear_growth = {}
 
 # 開局半成品從抽牌堆挑牌放上本關形狀，依序記入 last_draw 供發牌演出，cell 為放上的格子。
 # 張數不超過場上剩餘容量，並保留補滿手牌需要的張數。
@@ -86,41 +90,27 @@ func board_limit() -> int:
 	return CatRules.board_limit(cats.ids, cats.forms)
 
 # 待確認的操作、累積計量與永久刪除也計入；整副牌只會因永久刪除而減少，因此本局的永久刪除數等於整副牌比標準牌庫少的張數。
-# 整局累積的計量另以 copied_ 開頭列出 Copy Cat 從開始變成目前這張貓牌起的部分。
+# steady_digs 為巧手貓本次計入的挖牌次數；整局累積的計量見 cat_loadout.gd。
 func cat_state() -> Dictionary:
 	var remaining: int = deck.cards.size() - pending_deletions()
 	var state := {
 		"hand_count": hand.size(), "settlements": cats.settlements,
-		"swaps": operation_count("swap"), "digs": operation_count("dig"),
+		"swaps": operation_count("swap"), "digs": operation_count("dig"), "steady_digs": turn_gains.steady_digs,
 		"discards_used": Config.DISCARDS - discards_left, "discards_left": discards_left,
 		"deletions": Config.DECK_SIZE - remaining, "copied_deletions": Config.DECK_SIZE - remaining - cats.form_starts.deletions,
 		"missing_cards": Config.DECK_SIZE - remaining,
 		"forms": cats.forms.duplicate(),
 	}
-	var gains := _pending_gains()
-	for key in gains:
-		state[key] = cats.totals[key] + gains[key]
-		state["copied_" + key] = cats.totals[key] - cats.form_starts[key] + gains[key]
+	state.merge(cats.measures({"razed_score": turn_gains.razed_score}))
 	return state
-
-# intact_settlements 依目前盤面與上次結算的牌型判定本次結算是否成立，high_triggers 為本次觸發高牌保底分的牌數。
-func _pending_gains() -> Dictionary:
-	var raw := _evaluate(board)
-	return {"operations": operation_count("swap") + operation_count("dig"),
-		"steady_digs": turn_gains.steady_digs, "razed_score": turn_gains.razed_score,
-		"intact_settlements": 1 if memory.intact(raw.groups, board) else 0, "high_triggers": raw.high_cards.size()}
 
 # 淘汰貓：每關第一次挖牌時，確認後永久刪除挖掉的牌；牌庫達下限時照常進入棄牌堆。
 func dig_deletes() -> bool:
 	return CatRules.has_rule(cats.ids, cats.forms, "first_dig_deletes") and deletion_room() > 0 \
 		and level_digs == 0 and not history.any(func(action: Dictionary): return action.kind == "dig")
 
-# 歷練貓的加分逐張相加。
-func moved_bonus() -> int:
-	return CatRules.rule_sum(cats.ids, cats.forms, "moved_bonus")
-
-# 挖牌前後比較有效牌型：組數沒有減少時 steady 為真；結算過的牌型因這次挖牌失效時，依失效前的原始分數記入 razed，
-# 參與過已獎勵牌型的牌不再獎勵。
+# 挖牌前後比較有效牌型：挖掉的牌屬於結算過的得分牌型、挖完後組數沒有減少時 steady 為真；
+# 結算過的牌型因這次挖牌失效時，依失效前的原始分數記入 razed，參與過已獎勵牌型的牌不再獎勵。
 func _dig_outcome(cell: Vector2i) -> Dictionary:
 	var rest := board.duplicate()
 	rest.erase(cell)
@@ -134,7 +124,8 @@ func _dig_outcome(cell: Vector2i) -> Dictionary:
 		var cards: Array = group.cells.map(func(spot: Vector2i): return board[spot])
 		if group.streak > 0 and not kept.has(Memory.lineage(group, board)) and not cards.any(func(card: Card): return razed_cards.has(card)):
 			razed.append({"amount": group.score, "cards": cards})
-	return {"steady": after.size() >= before.size(), "razed": razed}
+	var settled: bool = before.any(func(group: Dictionary): return group.streak > 0 and group.cells.has(cell))
+	return {"steady": settled and after.size() >= before.size(), "razed": razed}
 
 # 依目前的貓牌規則與牌型記憶辨識 layout 上的牌型；流浪貓讓場上所有的牌都可以觸發高牌保底分。
 func _evaluate(layout: Dictionary) -> Dictionary:
@@ -143,15 +134,15 @@ func _evaluate(layout: Dictionary) -> Dictionary:
 func preview() -> Dictionary:
 	return PiggyBank.credit(CatResolver.resolve(_evaluate(board), board, cats.ids, cat_state()), ledger.releases)
 
-# 結算入帳後累計各得分牌型的達成次數，場上的撲滿依扣除撲滿釋放後的本次得分儲存，確認本次的操作，記下這次的牌型，
-# 再套用結算後的材質與印章效果。
+# 結算入帳後確認本次的拆遷累積，累計各得分牌型的達成次數，場上的撲滿依扣除撲滿釋放後的本次得分儲存，確認本次的操作，
+# 記下這次的牌型，再套用結算後的材質與印章效果。
 func settle(snapshot: Dictionary = {}) -> Dictionary:
 	if not can_settle():
 		return {}
 	last_draw.clear()
 	var result := preview() if snapshot.is_empty() else snapshot
 	transaction_started.emit("settle", {"result": result})
-	cats.commit(_pending_gains())
+	cats.commit({"razed_score": turn_gains.razed_score})
 	score += result.total
 	for group in result.groups:
 		if group.scoring:
@@ -177,9 +168,15 @@ func settle(snapshot: Dictionary = {}) -> Dictionary:
 	transaction_completed.emit()
 	return result
 
-# 最終關達標結束整場；其餘關卡以過關當下的持有金錢與剩餘結算次數計算獎勵並立即入帳。
+# 過關時先依結算後的盤面套用貓牌成長；最終關達標結束整場，其餘關卡以過關當下的持有金錢與剩餘結算次數計算獎勵並立即入帳。
 # 過關後 Copy Cat 變回原樣，下一關開始時依當時順序重新變身。
 func _clear_level() -> void:
+	var clean: bool = memory.clean()
+	if clean:
+		cats.accrue({ClearGrowth.CLEAN_MEASURE: 1})
+	clear_growth = ClearGrowth.plan(cats.ids, cats.forms, board, swapped, memory.scored, clean)
+	for entry in clear_growth.cards:
+		entry.card.bonus += entry.amount
 	if level == Config.LEVEL_TARGETS.size():
 		status = Status.WON
 		return

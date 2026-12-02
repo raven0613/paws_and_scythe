@@ -2,10 +2,11 @@ extends RefCounted
 
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
 const Forms = preload("res://src/service/cat_cards/cat_forms.gd")
-# 整局已確認的累積計量：成功的交換與挖牌 operations、有效牌型組數沒有減少的挖牌 steady_digs、
-# 挖牌讓結算過的牌型失效時該組原始分數的合計 razed_score、上次結算的牌型全部保留或升階的結算 intact_settlements、
-# 觸發高牌保底分的牌 high_triggers。重新開局時歸零，跨關保留。
-const RUN_MEASURES = ["operations", "steady_digs", "razed_score", "intact_settlements", "high_triggers"]
+# 整局已確認的累積計量：挖牌讓結算過的牌型失效時該組原始分數的合計 razed_score、
+# 本關有牌型得分而且每次結算都保留上次結算牌型的過關次數 clean_levels。重新開局時歸零，跨關保留。
+const RUN_MEASURES = ["razed_score", "clean_levels"]
+# 只計算取得貓牌之後的累積計量：取得時以當下的整局累積作為起點，賣掉再取得時重新起算；其餘計量追溯整局。
+const HELD_MEASURES = ["clean_levels"]
 var ids: Array = []
 # Copy Cat 本關變成的對象，每關開始時依當下順序決定，關卡結束後清空。
 var forms: Dictionary = {}
@@ -15,12 +16,15 @@ var totals := {}
 # copied 為 Copy Cat 上一關變成的貓牌，連續變成同一張時沿用同一個起點，變成別張或維持原樣時重新起算。
 var form_starts := {}
 var copied := ""
+# 讀取 HELD_MEASURES 的貓牌取得時的整局累積。
+var held_starts := {}
 
 func select(selected: Array) -> bool:
 	if not Catalog.valid_selection(selected):
 		return false
 	totals = _zero()
 	form_starts = _zero()
+	held_starts = _zero()
 	copied = ""
 	ids = selected.duplicate()
 	forms = {}
@@ -30,11 +34,14 @@ func select(selected: Array) -> bool:
 func is_full() -> bool:
 	return ids.size() >= Catalog.MAX_EQUIPPED
 
-# 新取得的貓牌排在最後，沿用整局已確認的累積計量。
+# 新取得的貓牌排在最後，沿用整局已確認的累積計量；讀取 HELD_MEASURES 的貓牌從取得時起算。
 func add(id: String) -> bool:
 	if not Catalog.valid_selection(ids + [id]):
 		return false
 	ids.append(id)
+	var measure: String = Catalog.CARDS[id].get("measure", "")
+	if HELD_MEASURES.has(measure):
+		held_starts[measure] = totals[measure]
 	return true
 
 func remove(id: String) -> bool:
@@ -75,8 +82,20 @@ func finish_level() -> void:
 # gains 為這次結算確認的累積計量。
 func commit(gains: Dictionary = {}) -> void:
 	settlements += 1
+	accrue(gains)
+
+func accrue(gains: Dictionary) -> void:
 	for key in gains:
 		totals[key] += gains[key]
+
+# 貓牌讀取的累積計量，pending 為本次結算待確認的部分；copied_ 開頭為 Copy Cat 從開始變成目前這張貓牌起的累積。
+func measures(pending: Dictionary) -> Dictionary:
+	var result := {}
+	for key in RUN_MEASURES:
+		var total: float = totals[key] + pending.get(key, 0)
+		result[key] = total - held_starts[key]
+		result["copied_" + key] = total - form_starts[key]
+	return result
 
 static func _zero() -> Dictionary:
 	var zero := {}

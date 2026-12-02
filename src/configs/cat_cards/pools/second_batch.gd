@@ -24,17 +24,6 @@ const CARDS = {
 		"measure": "discards_left",
 		"text": "本關每次尚未使用的棄牌機會，Combo 倍率 +{value}。",
 	},
-	"industry": {
-		"name": "勤勞貓",
-		"rarity": "R",
-		"stage": "settlement",
-		"target": "subtotal",
-		"op": "add",
-		"value": 30.0,
-		"condition": "always",
-		"measure": "operations",
-		"text": "本局每次成功交換或挖牌，永久提供總分 +{value}。",
-	},
 	"champion": {
 		"name": "王牌貓",
 		"rarity": "SR",
@@ -49,7 +38,7 @@ const CARDS = {
 	},
 	"strays": {
 		"name": "收編貓",
-		"rarity": "SR",
+		"rarity": "R",
 		"stage": "group",
 		"target": "group",
 		"op": "scale",

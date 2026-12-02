@@ -72,28 +72,32 @@ func _test_capacity() -> void:
 
 func _test_sell() -> void:
 	var game = Run.new()
-	game.start(Rules.TEST_SEED, ["compact", "industry"])
+	game.start(Rules.TEST_SEED, ["compact", "demolition"])
 	Empty.clear(game)
+	game.level = Rules.LEVEL_TARGETS.size()
 	_check(game.board_limit() < Rules.BOARD_LIMIT, "Compact cat lowers the board limit")
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.place(game.hand[0], Vector2i.RIGHT)
-	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
+	game.board[Vector2i.RIGHT].rank = game.board[Vector2i.ZERO].rank
 	game.settle()
-	var operations: int = game.cats.totals.operations
+	game.dig(Vector2i.RIGHT)
+	game.place(game.hand[0], Vector2i.LEFT)
+	game.settle()
+	var razed: float = game.cats.totals.razed_score
 	var before: int = game.money
-	_check(game.sell("compact"), "Cats can be sold during play")
+	_check(razed > 0.0 and game.sell("compact"), "Cats can be sold during play")
 	_check(game.money == before + Market.sell_price("compact"), "Selling pays the rarity sell price")
-	_check(game.cats.ids == ["industry"] and game.board_limit() == Rules.BOARD_LIMIT, "Selling removes the cat and its effect")
+	_check(game.cats.ids == ["demolition"] and game.board_limit() == Rules.BOARD_LIMIT, "Selling removes the cat and its effect")
 	_check(not game.sell("compact"), "Unowned cats cannot be sold")
-	game.sell("industry")
+	game.sell("demolition")
 	game.money = RICH
 	game.status = Run.Status.LEVEL_CLEARED
 	game.open_shop()
-	game.shop.offers[0] = "industry"
+	game.shop.offers[0] = "demolition"
 	game.buy(0)
-	_check(game.cats.totals.operations == operations, "Rebuying keeps the run-wide operation count for retroactive cats")
+	_check(game.cat_state().razed_score == razed, "Rebuying keeps the run-wide count for retroactive cats")
 	game.status = Run.Status.LOST
-	_check(not game.sell("industry"), "Finished runs cannot sell")
+	_check(not game.sell("demolition"), "Finished runs cannot sell")
 
 func _cleared_run(cats: Array) -> RefCounted:
 	var game = Run.new()

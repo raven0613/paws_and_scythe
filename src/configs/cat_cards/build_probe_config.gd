@@ -2,8 +2,8 @@ extends RefCounted
 
 # 完成盤面探針：明確比較構築產出，抽牌與形成速度由實際試玩量測。高牌保底分只在持有流浪貓時計入，此時場上的牌都可以觸發。
 # lines 為連續的一列或一行，direction 預設橫向；點數 0 表示該格是由其他列放好的交叉牌。marks 依格子指定材質與印章；
-# state 為貓牌讀取的局面數值，例如整副牌少掉的張數 missing_cards、本關已結算的次數 settlements 與守成貓成立的次數 intact_settlements；
-# streak 為每組牌型在原位連續得分的結算次數；high_triggers 為孤傲貓累積的高牌保底觸發次數。
+# state 為貓牌讀取的局面數值，例如整副牌少掉的張數 missing_cards、本關已結算的次數 settlements 與守成貓累積的過關次數 clean_levels；
+# streak 為每組牌型在原位連續得分的結算次數。
 const CASES = {
 	"six_card_flush": {
 		"cats": ["suited", "long", "solo", "copy", "single_length"],
@@ -95,7 +95,7 @@ const CASES = {
 	},
 	"old_grove": {
 		"cats": ["old_tree", "steadfast", "rooted", "locksmith", "late_bloomer"],
-		"state": {"settlements": 5, "intact_settlements": 5},
+		"state": {"settlements": 5, "clean_levels": 5},
 		"streak": 5,
 		"lines": [
 			{"ranks": [2, 5, 8, 11, 13], "suits": [0, 0, 0, 0, 0], "origin": Vector2i.ZERO},
@@ -103,13 +103,5 @@ const CASES = {
 		],
 		"marks": {Vector2i(1, 0): {"material": "chain"}, Vector2i(3, 0): {"material": "chain"},
 			Vector2i(1, 2): {"material": "chain"}},
-	},
-	"scattered_highs": {
-		"cats": ["stray", "aloof", "scattered", "small", "solo"],
-		"state": {"high_triggers": 60},
-		"lines": [
-			{"ranks": [9, 11, 12, 9, 11, 12], "suits": [0, 0, 0, 1, 1, 1], "origin": Vector2i.ZERO},
-			{"ranks": [11, 12, 9, 11, 12, 9], "suits": [2, 2, 2, 3, 3, 3], "origin": Vector2i(0, 1)},
-		],
 	},
 }

@@ -1,6 +1,6 @@
 extends Node
 
-# 放牌、交換、挖牌、棄牌、刪除與撤銷的卡牌動作。每張牌開始動作前送出 taking，讓其他演出先交回這張牌；
+# 放牌、交換、挖牌、棄牌、刪除、撤銷與永久加分的卡牌動作。每張牌開始動作前送出 taking，讓其他演出先交回這張牌；
 # 從開始動作到交回原容器排版，moving 為真。
 signal taking(card: Control)
 signal _together_finished
@@ -11,12 +11,19 @@ const Flight = preload("res://src/scripts/playing_card/flight/card_flight.gd")
 const Math = preload("res://src/service/playing_card/flight_math.gd")
 const DigMotion = preload("res://src/service/playing_card/dig_motion.gd")
 const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
+const PopConfig = preload("res://src/configs/score/card_pop_config.gd")
+const CardPops = preload("res://src/scripts/score/card_pops.gd")
+var _gains := CardPops.new(PopConfig.BONUS_TEXT_COLOR, PopConfig.BONUS_OUTLINE_COLOR)
 var _dig_paths: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _moving: Dictionary = {}
 
 func _ready() -> void:
 	_rng.randomize()
+
+# 永久加分的 +N 畫在 canvas 上，與高牌保底分的 +N 同一圖層。
+func setup(canvas: Control) -> void:
+	canvas.add_child(_gains)
 
 func clear_paths() -> void:
 	_dig_paths.clear()
@@ -161,9 +168,17 @@ func _then(motion: Callable, done: Callable) -> void:
 	await motion.call()
 	done.call()
 
-# 蓋上材質或印章、年輪成長時，牌彈跳一次。
+# 蓋上材質或印章時，牌彈跳一次。
 func play_pop(card: Control) -> void:
 	await PopBurst.play(self, card, Config.STAMP_POP_SCALE, Config.STAMP_POP).finished
+
+# 永久加分：牌彈跳一次，上方同時跳出淡綠色的 +N；entries 每項為牌 card 與分數 amount。
+func play_gain(entries: Array) -> void:
+	if entries.is_empty():
+		return
+	var motions: Array = entries.map(func(entry: Dictionary): return play_pop.bind(entry.card))
+	motions.append(_gains.play.bind(entries))
+	await play_together(motions)
 
 # 永久刪除：牌原地抬起放大，再旋轉縮小到零後隱藏。
 func play_delete(card: Control) -> void:

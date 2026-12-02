@@ -16,48 +16,38 @@ func _init() -> void:
 	print("Cat resource state: %d failures" % failures)
 	quit(1 if failures else 0)
 
+# 守成貓的整局累積：每關以得分牌型過關時累積一次，第二關才取得的守成貓只計算取得之後的關卡；
+# 撤銷還原精確的預覽，重複預覽不改變累積，同一次結算只確認一次，換關保留，新的一局歸零。
 func _test_run_history() -> void:
 	var game = Run.new()
 	game.start(Rules.TEST_SEED)
 	Empty.clear(game)
-	var confirmed := 0
+	var value: float = Catalog.CARDS.steadfast.value
 	for level in Rules.LEVEL_TARGETS.size():
-		# First level records history before the permanent-growth cat is equipped.
 		if level == 1:
-			game.cats.ids = ["industry"]
+			game.cats.add("steadfast")
 		game.score = game.target()
 		game.place(game.hand[0], Vector2i.ZERO)
 		game.place(game.hand[0], Vector2i.RIGHT)
+		game.board[Vector2i.RIGHT].rank = game.board[Vector2i.ZERO].rank
 		var before: Dictionary = game.preview()
-		var balance: float = game.score
-		_check(not game.swap(Vector2i.ZERO, Vector2i.ZERO), "Invalid exchange adds no history")
-		_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT), "Exchange succeeds")
-		_check(game.cat_state().operations == confirmed + 1, "Exchange counts once for two swapped cards")
-		game.undo()
-		_check(game.preview() == before and game.score == balance, "Undo restores counters and exact preview")
-		game.swap(Vector2i.ZERO, Vector2i.RIGHT)
-		game.dig(Vector2i.RIGHT)
-		_check(game.cat_state().operations == confirmed + 2, "Dig adds one pending operation")
-		game.undo()
-		_check(game.cat_state().operations == confirmed + 1, "Undo dig removes its pending bonus")
-		game.dig(Vector2i.RIGHT)
+		_check(game.swap(Vector2i.ZERO, Vector2i.RIGHT) and game.undo() and game.preview() == before, "Undo restores the exact preview")
 		var snapshot: Dictionary = game.preview()
-		_check(game.preview() == snapshot and game.cats.totals.operations == confirmed, "Repeated previews leave confirmed growth unchanged")
-		if level > 0:
-			var effects: Array = snapshot.events.filter(func(e): return e.source == "industry")
-			_check(effects.size() == 1 and effects[0].amount == (confirmed + 2) * Catalog.CARDS.industry.value, "Growth includes past levels and pending actions exactly once")
-		confirmed += 2
+		_check(game.preview() == snapshot and game.cats.totals.clean_levels == level, "Repeated previews leave confirmed growth unchanged")
+		var effects: Array = snapshot.events.filter(func(e): return e.source == "steadfast")
+		var held: int = maxi(level - 1, 0)
+		_check(effects.size() == mini(held, 1) and effects.all(func(e): return e.amount == held * value), "Growth counts the clean levels since taking the cat")
 		var result: Dictionary = game.settle(snapshot)
-		_check(result == snapshot and game.cats.totals.operations == confirmed, "Settlement commits operations once")
-		_check(game.settle().is_empty() and game.cats.totals.operations == confirmed, "Completed settlement cannot commit a second time")
+		_check(result == snapshot and game.cats.totals.clean_levels == level + 1, "Clearing with a scoring group counts once")
+		_check(game.settle().is_empty() and game.cats.totals.clean_levels == level + 1, "Completed settlement cannot count a second time")
 		if level < Rules.LEVEL_TARGETS.size() - 1:
 			_check(game.advance(), "Advance through the full run")
-			_check(game.cats.totals.operations == confirmed and game.cats.settlements == 0, "Permanent operations survive per-level reset")
+			_check(game.cats.totals.clean_levels == level + 1 and game.cats.settlements == 0, "Run growth survives per-level reset")
 			Empty.clear(game)
 	_check(game.status == Run.Status.WON, "Full 21-level history ends in victory")
-	game.start(Rules.TEST_SEED, ["industry"])
+	game.start(Rules.TEST_SEED, ["steadfast"])
 	Empty.clear(game)
-	_check(game.cats.totals.operations == 0 and not game.preview().events.any(func(e): return e.source == "industry"), "New run resets permanent growth")
+	_check(game.cats.totals.clean_levels == 0 and not game.preview().events.any(func(e): return e.source == "steadfast"), "New run resets run growth")
 
 func _test_discards() -> void:
 	var game = Run.new()
@@ -100,11 +90,10 @@ func _test_capacity() -> void:
 
 func _test_current_amounts() -> void:
 	var game = Run.new()
-	game.start(Rules.TEST_SEED, ["growth", "industry", "discarding", "frugal"])
+	game.start(Rules.TEST_SEED, ["growth", "discarding", "frugal"])
 	Empty.clear(game)
 	var expected := {
 		"growth": Catalog.CARDS.growth.value,
-		"industry": 0.0,
 		"discarding": 0.0,
 		"frugal": Rules.DISCARDS * Catalog.CARDS.frugal.value,
 	}
@@ -112,15 +101,6 @@ func _test_current_amounts() -> void:
 	game.board = {Vector2i.ZERO: Card.new(8, 0), Vector2i.RIGHT: Card.new(8, 1)}
 	game.played = game.board.values()
 	game.score = game.target()
-	game.swap(Vector2i.ZERO, Vector2i.RIGHT)
-	expected.industry += Catalog.CARDS.industry.value
-	_check_current_amounts(game, expected)
-	game.dig(Vector2i.RIGHT)
-	expected.industry += Catalog.CARDS.industry.value
-	_check_current_amounts(game, expected)
-	game.undo()
-	expected.industry -= Catalog.CARDS.industry.value
-	_check_current_amounts(game, expected)
 	for used in Rules.DISCARDS:
 		_check(game.discard([game.hand[0]]), "Discard advances current bonuses")
 		expected.discarding = (used + 1) * Catalog.CARDS.discarding.value

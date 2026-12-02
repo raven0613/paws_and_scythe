@@ -10,6 +10,7 @@ const TestPicker = preload("res://src/scenes/test_entry/test_picker.tscn")
 const LevelInfo = preload("res://src/scenes/level_info/level_info.tscn")
 const Presenter = preload("res://src/scripts/gameplay/settlement_presenter.gd")
 const GroupPresenter = preload("res://src/scripts/gameplay/group_feedback_presenter.gd")
+const AftermathPresenter = preload("res://src/scripts/gameplay/aftermath_presenter.gd")
 const CardAnimator = preload("res://src/scripts/playing_card/card_action_animator.gd")
 const Economy = preload("res://src/scripts/gameplay/economy_presenter.gd")
 const Items = preload("res://src/scripts/gameplay/item_presenter.gd")
@@ -27,6 +28,7 @@ var _presenter := Presenter.new()
 var _dealer := Dealer.new()
 var _card_animator := CardAnimator.new()
 var _group_presenter := GroupPresenter.new()
+var _aftermath := AftermathPresenter.new()
 var _economy := Economy.new()
 var _items := Items.new()
 var _coins := CoinFlight.new()
@@ -48,6 +50,7 @@ func _ready() -> void:
 	add_child(_reserve)
 	add_child(_dealer)
 	add_child(_card_animator)
+	_card_animator.setup(self)
 	add_child(_actions)
 	_actions.setup(game, _views, $hand_area, $convert_card_area, _card_animator, _economy)
 	_actions.started.connect(_begin_card_action)
@@ -92,6 +95,8 @@ func _ready() -> void:
 	_economy.loadout_changed.connect(_refresh)
 	_economy.busy_changed.connect(_on_economy_busy)
 	_economy.next_level_requested.connect(_next_level)
+	add_child(_aftermath)
+	_aftermath.setup(game, _views, _card_animator, _economy, $board, $cat_card_area)
 	add_child(_items)
 	_items.setup(game, _economy, $shop, $convert_card_area)
 	_items.items_changed.connect(_on_items_changed)
@@ -342,26 +347,8 @@ func _complete_settlement() -> void:
 	game.settle(_settlement_snapshot)
 	_card_animator.clear_paths()
 	_settlement_snapshot = {}
-	await _play_aftermath()
+	await _aftermath.play()
 	_refresh_and_deal()
-
-# 結算後的印章效果同時演出：年輪成長的牌彈跳，燒毀的電池永久刪除並讓金礦的金幣飛向金錢，傳送帶移動的牌飛到新的格子。
-func _play_aftermath() -> void:
-	var aftermath: Dictionary = game.aftermath
-	var motions: Array = []
-	for card in aftermath.sealed:
-		_views[card].refresh_marks()
-	for entry in aftermath.growth:
-		motions.append(_card_animator.play_pop.bind(_views[entry.card]))
-	for card in aftermath.burned:
-		_economy.collect_from(_views[card], aftermath.payouts.get(card, 0))
-		motions.append(_card_animator.play_delete.bind(_views[card]))
-	for move in aftermath.moves:
-		motions.append(_card_animator.play_place.bind(_views[move.card], $board.card_destination(move.to)))
-	await _card_animator.play_together(motions)
-	for card in aftermath.burned:
-		_views[card].queue_free()
-		_views.erase(card)
 
 func _refresh_and_deal() -> void:
 	_busy = true

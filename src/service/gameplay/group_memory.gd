@@ -7,10 +7,13 @@ const Config = preload("res://src/configs/gameplay/game_rules.gd")
 # lineages：上次結算時存在的每組牌型連續得分的結算次數，存在但沒有得分時為 0；
 # positions：每組牌型在同一位置連續存在的結算次數；cells：上次結算時每張牌所在的格子；
 # groups：上次結算時的每組牌型，記錄牌型種類 kind 與組成的牌 cards。
+# scored：本關在得分牌型中結算過的牌；broken：本關有一次結算時，上次結算的牌型已被破壞。
 var lineages := {}
 var positions := {}
 var cells := {}
 var groups: Array = []
+var scored := {}
+var broken := false
 
 static func lineage(group: Dictionary, board: Dictionary) -> String:
 	var ids: Array = group.cells.map(func(cell: Vector2i): return board[cell].id)
@@ -29,21 +32,21 @@ func annotate(group: Dictionary, board: Dictionary) -> void:
 	group.fresh = not lineages.has(key)
 	group.moved = group.cells.any(func(cell: Vector2i): return cells.has(board[cell]) and cells[board[cell]] != cell)
 
-# 上次結算至少有一組牌型，而且每一組的牌都還在現在的同一組裡，牌型階級相同或更高；延長、升階與移動位置都算保留。
-func intact(current: Array, board: Dictionary) -> bool:
-	if groups.is_empty():
-		return false
-	for old in groups:
-		if not current.any(func(group: Dictionary): return _holds(group, board, old)):
-			return false
-	return true
+# 上次結算的每一組牌型，牌都還在現在的同一組裡，牌型階級相同或更高；延長、升階與移動位置都算保留。
+func _kept(current: Array, board: Dictionary) -> bool:
+	return groups.all(func(old: Dictionary): return current.any(func(group: Dictionary): return _holds(group, board, old)))
 
 static func _holds(group: Dictionary, board: Dictionary, old: Dictionary) -> bool:
 	var members: Array = group.cells.map(func(cell: Vector2i): return board[cell])
 	return Config.HAND_ORDER.find(group.kind) <= Config.HAND_ORDER.find(old.kind) and old.cards.all(func(card): return members.has(card))
 
+# 本關至少有一組牌型得分，而且每次結算都保留上次結算的牌型。
+func clean() -> bool:
+	return not broken and not scored.is_empty()
+
 # 結算入帳後記下這次的牌型；得分的組連續次數加一，存在但沒有得分的組歸零，消失的組不再記錄。
 func record(result: Dictionary, board: Dictionary) -> void:
+	broken = broken or not _kept(result.groups, board)
 	var next_lineages := {}
 	var next_positions := {}
 	groups = result.groups.map(func(group: Dictionary): return {"kind": group.kind, "cards": group.cells.map(func(cell: Vector2i): return board[cell])})
@@ -52,6 +55,9 @@ func record(result: Dictionary, board: Dictionary) -> void:
 		next_lineages[key] = lineages.get(key, 0) + 1 if group.scoring else 0
 		var spot := position(group, board)
 		next_positions[spot] = positions.get(spot, 0) + 1
+		if group.scoring:
+			for cell in group.cells:
+				scored[board[cell]] = true
 	lineages = next_lineages
 	positions = next_positions
 	cells = {}
@@ -63,3 +69,5 @@ func clear() -> void:
 	positions.clear()
 	cells.clear()
 	groups.clear()
+	scored.clear()
+	broken = false

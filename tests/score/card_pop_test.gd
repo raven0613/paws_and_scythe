@@ -1,8 +1,8 @@
 extends SceneTree
 
-const Pop = preload("res://src/service/score/high_card_pop.gd")
+const Pop = preload("res://src/service/score/card_pop.gd")
 const Schedule = preload("res://src/service/score/award_schedule.gd")
-const Config = preload("res://src/configs/score/high_card_config.gd")
+const Config = preload("res://src/configs/score/card_pop_config.gd")
 const Feedback = preload("res://src/configs/score/score_feedback_config.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const SAMPLES = 60
@@ -13,7 +13,7 @@ func _init() -> void:
 	_test_spring()
 	_test_shrink()
 	_test_schedule()
-	print("High card pop: %d failures" % failures)
+	print("Card pop: %d failures" % failures)
 	quit(1 if failures else 0)
 
 func _test_grow() -> void:

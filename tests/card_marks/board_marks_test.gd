@@ -57,7 +57,7 @@ func _test_box_operations() -> void:
 	_check(not game.free_ready(first) and not game.free_ready(second) and game.operation_count("swap") == 1, "Both boxes spend their charge on one swap")
 	_check(game.undo() and game.free_ready(first) and game.free_ready(second), "Undo restores both charges")
 	_check(game.dig(Vector2i.RIGHT) and game.digs_used == 0 and game.free_ready(first), "A dug box uses its own charge")
-	_check(game.cat_state().digs == 1 and game.cat_state().operations == 1, "Box operations count as operations")
+	_check(game.cat_state().digs == 1, "Box digs count as digs")
 	game.digs_used = Rules.DIGS
 	game.swaps_used = Rules.SWAPS
 	_check(game.can_dig_card(first) and not game.can_dig_card(plain), "With the dig quota spent only ready boxes can be dug")

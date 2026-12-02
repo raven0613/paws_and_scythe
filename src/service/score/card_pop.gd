@@ -1,9 +1,9 @@
 extends RefCounted
 
-const Config = preload("res://src/configs/score/high_card_config.gd")
+const Config = preload("res://src/configs/score/card_pop_config.gd")
 const Shake = preload("res://src/service/motion/shake_motion.gd")
 
-# 從跳出到彈簧停止的時間，中央在此時開始加上該張點數。
+# 從跳出到彈簧停止的時間；高牌保底分的中央在此時開始加上該張點數。
 static func lead() -> float:
 	return Config.GROW_DURATION + Config.SPRING_DURATION
 

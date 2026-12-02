@@ -40,10 +40,12 @@ var free_counts := {"swap": 0, "dig": 0}
 var level_digs := 0
 var level_places := 0
 var memory = Memory.new()
-# 本次結算待確認的累積計量：有效牌型組數沒有減少的挖牌 steady_digs 與挖牌讓結算過的牌型失效時的原始分數 razed_score；
-# razed_cards 為本關參與過已獎勵牌型的牌。
+# 本次結算的挖牌計量：挖掉結算過的得分牌型中的牌、挖完後有效牌型組數沒有減少的次數 steady_digs，
+# 以及挖牌讓結算過的牌型失效時的原始分數 razed_score，結算時確認為整局累積；razed_cards 為本關參與過已獎勵牌型的牌。
 var turn_gains := {"steady_digs": 0, "razed_score": 0.0}
 var razed_cards: Dictionary = {}
+# 本關確認過的交換動到的牌。
+var swapped: Dictionary = {}
 # 撲滿與金礦記在牌上、去除時兌現的帳，格式見 mark_ledger.gd。
 var ledger = Ledger.new()
 # 最近一次結算後的印章效果，格式見 seal_aftermath.gd，另有 sealed 為牌庫達下限時只燒掉印章的電池。
@@ -98,13 +100,14 @@ func coverable(cell: Vector2i) -> bool:
 func start_open() -> bool:
 	return level_places == 0 and presets.is_empty()
 
-# 放下還有次數的黑洞時吸收四周的牌；被吸收的牌與挖牌一樣待確認，撤銷放牌時回到原格。
+# 放下還有次數的黑洞時吸收四周的牌，gain 為吸收的分數合計；被吸收的牌與挖牌一樣待確認，撤銷放牌時回到原格。
 # 疊放在幽靈上時 covered 為被壓住的幽靈，撤銷時浮上來。
 func place(card: Card, cell: Vector2i) -> bool:
 	if not can_place(card, cell):
 		return false
 	var absorbed := _absorbable(card, cell)
-	var detail := {"kind": "place", "cell": cell, "card": card, "index": hand.find(card), "absorbed": absorbed, "covered": board.get(cell)}
+	var gain: int = absorbed.reduce(func(total: int, entry: Dictionary): return total + entry.card.score(), 0)
+	var detail := {"kind": "place", "cell": cell, "card": card, "index": hand.find(card), "absorbed": absorbed, "gain": gain, "covered": board.get(cell)}
 	transaction_started.emit("place", detail)
 	history.append(detail)
 	hand.erase(card)
@@ -114,8 +117,8 @@ func place(card: Card, cell: Vector2i) -> bool:
 	played.append(card)
 	level_places += 1
 	if not absorbed.is_empty():
+		card.bonus += gain
 		for entry in absorbed:
-			card.bonus += entry.card.score()
 			entry.paid = ledger.nuggets.get(entry.card, 0)
 			_remove(entry.cell)
 		card.charges[card.seal_with("absorbs")] -= 1
@@ -192,11 +195,9 @@ func swap(a: Vector2i, b: Vector2i) -> bool:
 	if not board.has(a) or not board.has(b) or not can_swap_pair(board[a], board[b]):
 		return false
 	var boxes: Array = [board[a], board[b]].filter(free_ready)
-	var detail := {"kind": "swap", "a": a, "b": b, "boxes": boxes, "bonus": moved_bonus()}
+	var detail := {"kind": "swap", "a": a, "b": b, "cards": [board[a], board[b]], "boxes": boxes}
 	transaction_started.emit("swap", detail)
 	history.append(detail)
-	board[a].bonus += detail.bonus
-	board[b].bonus += detail.bonus
 	_swap(a, b)
 	_spend("swap", boxes)
 	transaction_completed.emit()
@@ -208,19 +209,18 @@ func _swap(a: Vector2i, b: Vector2i) -> void:
 	board[b] = card
 
 # delete 為確認時永久刪除挖掉的牌，由 run_state 依貓牌規則決定；磁鐵牌在挖掉當下回到手牌，returned 為真。
-# steady 與 razed 為這次挖牌的累積計量，由 run_state 比較挖牌前後的牌型決定。
+# steady 與 razed 為這次挖牌的計量，見 turn_gains，由 run_state 比較挖牌前後的牌型決定。
 func dig(cell: Vector2i) -> bool:
 	if not board.has(cell) or not can_dig_card(board[cell]):
 		return false
 	var card: Card = board[cell]
 	var boxes: Array = [card] if free_ready(card) else []
 	var detail := {"kind": "dig", "cell": cell, "card": card, "boxes": boxes,
-		"delete": dig_deletes(), "bonus": moved_bonus(), "steady": false, "razed": []}
+		"delete": dig_deletes(), "steady": false, "razed": []}
 	detail.merge(_dig_outcome(cell), true)
 	detail.returned = not detail.delete and _can_return(card)
 	transaction_started.emit("dig", detail)
 	history.append(detail)
-	card.bonus += detail.bonus
 	_remove(cell)
 	if detail.returned:
 		hand.append(card)
@@ -231,10 +231,6 @@ func dig(cell: Vector2i) -> bool:
 
 func dig_deletes() -> bool:
 	return false
-
-# 歷練貓讓被挖牌或交換的牌增加的永久加分。
-func moved_bonus() -> int:
-	return 0
 
 func _dig_outcome(_cell: Vector2i) -> Dictionary:
 	return {}
@@ -338,8 +334,8 @@ func undo() -> bool:
 			played.erase(action.card)
 			level_places -= 1
 			if not action.absorbed.is_empty():
+				action.card.bonus -= action.gain
 				for entry in action.absorbed:
-					action.card.bonus -= entry.card.score()
 					_restore(entry.cell, entry.card)
 				action.card.charges[action.card.seal_with("absorbs")] += 1
 		"trace":
@@ -347,13 +343,10 @@ func undo() -> bool:
 			action.card.suit = action.suit
 		"swap":
 			_swap(action.a, action.b)
-			board[action.a].bonus -= action.bonus
-			board[action.b].bonus -= action.bonus
 			_refund(action)
 		"dig":
 			if action.returned:
 				hand.erase(action.card)
-			action.card.bonus -= action.bonus
 			_restore(action.cell, action.card)
 			_refund(action)
 			_gain(action, -1)
@@ -370,11 +363,14 @@ func reserved_cards() -> Array:
 			cards.append(entry.card)
 	return cards
 
-# 確認目前可撤銷的操作並清空撤銷紀錄：挖掉的牌進入可洗回的棄牌堆，淘汰貓挖掉的牌與被黑洞吸收的牌永久刪除；
-# 本次的出牌、操作額度與累積計量維持原狀，金礦已兌現的金錢確定入帳。
+# 確認目前可撤銷的操作並清空撤銷紀錄：交換動到的牌記入本關交換過的牌，挖掉的牌進入可洗回的棄牌堆，
+# 淘汰貓挖掉的牌與被黑洞吸收的牌永久刪除；本次的出牌、操作額度與累積計量維持原狀，金礦已兌現的金錢確定入帳。
 func _confirm_history() -> void:
 	for action in history:
 		match action.kind:
+			"swap":
+				for card in action.cards:
+					swapped[card] = true
 			"dig":
 				level_digs += 1
 				if action.delete:
@@ -443,7 +439,7 @@ func anchored_cells() -> Array[Vector2i]:
 			cells.append(cell)
 	return cells
 
-# 每關開始時清空盤面與本關的分數、額度、撲滿、金礦、牌型記憶、預放紀錄與操作紀錄；錨牌留在原座標。
+# 每關開始時清空盤面與本關的分數、額度、撲滿、金礦、牌型記憶、預放紀錄、交換過的牌與操作紀錄；錨牌留在原座標。
 func _reset_level() -> void:
 	var anchored := {}
 	for cell in anchored_cells():
@@ -454,6 +450,7 @@ func _reset_level() -> void:
 	ledger.clear()
 	memory.clear()
 	razed_cards.clear()
+	swapped.clear()
 	aftermath = {}
 	level_digs = 0
 	level_places = 0

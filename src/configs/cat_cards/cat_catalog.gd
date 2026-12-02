@@ -14,9 +14,7 @@ const ART_PATHS = [
 # stage 為 high 的貓牌在高牌保底分計入後、各組入帳前調整高牌保底分。
 const NUMERIC_STAGES = ["original", "high", "group", "settlement", "final"]
 # Copy Cat 變身後，整局累積的計量改讀從開始變成這張貓牌起的累積：連續幾關變成同一張時接著計算，變成別張時從零開始。
-const COPY_MEASURES = {"operations": "copied_operations", "deletions": "copied_deletions",
-	"steady_digs": "copied_steady_digs", "razed_score": "copied_razed_score", "intact_settlements": "copied_intact_settlements",
-	"high_triggers": "copied_high_triggers"}
+const COPY_MEASURES = {"deletions": "copied_deletions", "razed_score": "copied_razed_score", "clean_levels": "copied_clean_levels"}
 const FIRST_BATCH = preload("res://src/configs/cat_cards/pools/first_batch.gd")
 const SECOND_BATCH = preload("res://src/configs/cat_cards/pools/second_batch.gd")
 const THIRD_BATCH = preload("res://src/configs/cat_cards/pools/third_batch.gd")

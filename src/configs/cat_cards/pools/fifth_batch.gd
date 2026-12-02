@@ -13,11 +13,11 @@ const CARDS = {
 	},
 	"sacrifice": {
 		"name": "獻祭貓",
-		"rarity": "SR",
+		"rarity": "R",
 		"stage": "settlement",
 		"target": "multiplier",
 		"op": "add",
-		"value": 0.3,
+		"value": 0.25,
 		"condition": "always",
 		"measure": "deletions",
 		"text": "本局每永久刪除一張牌，Combo 倍率永久 +{value}。",

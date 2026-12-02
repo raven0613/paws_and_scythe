@@ -45,13 +45,6 @@ static func has_rule(ids: Array, forms: Dictionary, key: String) -> bool:
 static func high_sources(ids: Array, forms: Dictionary, board: Dictionary, played: Array) -> Array:
 	return board.values() if has_rule(ids, forms, "strays_high") else played
 
-# 規則數值逐張相加，例如歷練貓的 moved_bonus；Copy Cat 變成同一張時再加一次。
-static func rule_sum(ids: Array, forms: Dictionary, key: String) -> int:
-	var total := 0
-	for id in ids:
-		total += Forms.definition(id, forms).get("rules", {}).get(key, 0)
-	return total
-
 # 老樹貓每連續得分一次乘上的倍數，依各張的效益調整後相乘。
 static func aging(ids: Array, forms: Dictionary = {}) -> float:
 	var potencies := potency(ids, forms)

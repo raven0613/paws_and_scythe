@@ -54,12 +54,15 @@ func drop(view: Control, cell: Variant, lift: float, tilt: float) -> void:
 	_hand.hold(null)
 	finished.emit()
 
-# 黑洞放下後，被吸收的牌同時沿挖牌的拋物線退場，金礦的金幣飛向金錢；撤銷放牌時沿原路回到原格。
+# 黑洞放下後，被吸收的牌同時沿挖牌的拋物線退場，金礦的金幣飛向金錢，接著黑洞彈跳並跳出吸收的分數；撤銷放牌時沿原路回到原格。
 func _play_absorb() -> void:
-	var absorbed: Array = _game.history.back().absorbed
-	for entry in absorbed:
+	var action: Dictionary = _game.history.back()
+	if action.absorbed.is_empty():
+		return
+	for entry in action.absorbed:
 		_economy.collect_from(_views[entry.card], entry.paid)
-	await _animator.play_blast(absorbed.map(func(entry: Dictionary): return _views[entry.card]))
+	await _animator.play_blast(action.absorbed.map(func(entry: Dictionary): return _views[entry.card]))
+	await _animator.play_gain([{"card": _views[action.card], "amount": action.gain}])
 
 # 撤銷最近一次放牌、交換、挖牌或描圖：出牌飛回還原後的手牌槽位，交換沿原弧線回程，挖牌沿原拋物線回到原格。
 func undo() -> void:

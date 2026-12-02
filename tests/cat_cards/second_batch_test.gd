@@ -134,9 +134,9 @@ func _test_geometry() -> void:
 func _test_resources() -> void:
 	var board := _line([8, 8])
 	var raw := Scoring.evaluate(board, [])
-	var state := {"discards_used": 2, "discards_left": Rules.DISCARDS - 2, "operations": 3}
-	var result := _resolve(board, ["discarding", "frugal", "industry", "compact"], state)
-	var subtotal: float = (raw.base + state.discards_used * _value("discarding")) * _value("compact") + state.operations * _value("industry")
+	var state := {"discards_used": 2, "discards_left": Rules.DISCARDS - 2}
+	var result := _resolve(board, ["discarding", "frugal", "compact"], state)
+	var subtotal: float = (raw.base + state.discards_used * _value("discarding")) * _value("compact")
 	_check(result.total == subtotal * (raw.multiplier + state.discards_left * _value("frugal")), "Resource effects apply to the intended stages")
 	_check(Modifiers.board_limit(["compact"]) == Rules.BOARD_LIMIT + Catalog.CARDS.compact.rules.capacity_delta, "Capacity modifier comes from cat configuration")
 	_check(Modifiers.board_limit([]) == Rules.BOARD_LIMIT, "Ordinary capacity remains the default")

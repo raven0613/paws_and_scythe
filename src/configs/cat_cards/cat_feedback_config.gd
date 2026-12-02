@@ -12,9 +12,9 @@ const TARGET_NAMES = {"group": "牌型分數", "subtotal": "總分", "multiplier
 # 讀取累積計量的貓牌在說明最後列出目前的加成：加分與 Combo 倍率加成顯示 +N，倍率顯示 xN。
 const CURRENT_AMOUNT_TEXT = "目前為 +%s"
 const CURRENT_MULTIPLIER_TEXT = "目前為 x%s"
-const CURRENT_AMOUNT_MEASURES = ["settlements", "operations", "copied_operations", "discards_used", "discards_left",
-	"deletions", "copied_deletions", "missing_cards", "steady_digs", "copied_steady_digs", "razed_score", "copied_razed_score",
-	"intact_settlements", "copied_intact_settlements", "high_triggers", "copied_high_triggers"]
+const CURRENT_AMOUNT_MEASURES = ["settlements", "discards_used", "discards_left",
+	"deletions", "copied_deletions", "missing_cards", "steady_digs", "razed_score", "copied_razed_score",
+	"clean_levels", "copied_clean_levels"]
 # 變身中的 Copy Cat 在對象的名稱後方接上 FORM_NAME_TEXT。
 const FORM_NAME_TEXT = "%s（%s）"
 # 維持原樣的 Copy Cat 在說明最後列出依目前順序下一關的形態：與上一關變成的貓牌相同時為 SAME_FORM_TEXT，
