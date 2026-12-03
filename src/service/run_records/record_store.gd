@@ -3,11 +3,12 @@ extends RefCounted
 const RecordJSON = preload("res://src/service/run_records/record_json.gd")
 const Config = preload("res://src/configs/run_records/record_config.gd")
 
+# 寫入目前這一場的固定檔案，取代前一版與上一場的紀錄。
 static func save(document: Dictionary, directory: String = Config.DIRECTORY) -> Error:
 	var error := DirAccess.make_dir_recursive_absolute(directory)
 	if error != OK:
 		return error
-	var path := directory.path_join(document.run_id + ".json")
+	var path := directory.path_join(Config.FILE_NAME)
 	error = write_json(path + ".tmp", document)
 	if error != OK:
 		return error

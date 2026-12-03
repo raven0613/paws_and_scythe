@@ -5,6 +5,7 @@ const Recorder = preload("res://src/service/run_records/run_recorder.gd")
 const Delta = preload("res://src/service/run_records/state_delta.gd")
 const Format = preload("res://src/service/run_records/record_json.gd")
 const Store = preload("res://src/service/run_records/record_store.gd")
+const RecordConfig = preload("res://src/configs/run_records/record_config.gd")
 const Rules = preload("res://src/configs/gameplay/game_rules.gd")
 const Market = preload("res://src/service/shop/cat_market.gd")
 const Shop = preload("res://src/service/shop/shop_state.gd")
@@ -133,10 +134,10 @@ func _test_items() -> void:
 	_check(offered.item_offers[purchase.detail.slot].id == kept.id and purchase.detail.item == kept, "Purchase identifies the offer")
 	_check(not purchase.detail.used and bought.items == [kept, kept], "Stored purchase adds one item")
 	_check(immediate.detail.used and used_now.items == bought.items, "Immediate use preserves the full inventory")
-	_check(used_now.hand_bonuses[eaten.id] == bought.hand_bonuses[eaten.id] + Treats.TREATS[eaten.id].upgrade, "Immediate use applies the catalog upgrade")
+	_check(used_now.hand_bonuses[eaten.id] == bought.hand_bonuses[eaten.id] + Treats.upgrade(eaten.id), "Immediate use applies the catalog upgrade")
 	var final := _state_at(doc)
 	_check(final.items.is_empty() and final.hand_bonuses == game.hand_bonuses, "Replay preserves inventory and upgrades across levels")
-	_check(final.hand_bonuses[kept.id] == Rules.HAND_BONUSES[kept.id] + Treats.TREATS[kept.id].upgrade, "Inventory use upgrades the recorded hand")
+	_check(final.hand_bonuses[kept.id] == Rules.HAND_BONUSES[kept.id] + Treats.upgrade(kept.id), "Inventory use upgrades the recorded hand")
 
 # 轉換牌記錄目標卡牌 ID、補抽與收入；整副牌的變動可從逐筆狀態還原。
 func _test_conversions() -> void:
@@ -200,15 +201,14 @@ func _test_effects() -> void:
 func _test_lifecycle() -> void:
 	var game = Run.new()
 	var log = Recorder.new(game)
-	var archived: Array = []
-	log.archived.connect(func(doc): archived.append(doc))
 	game.start(Rules.TEST_SEED)
 	Empty.clear(game)
+	game.place(game.hand[0], Vector2i.ZERO)
 	var first: String = log.document().run_id
 	game.start(Rules.TEST_SEED)
 	Empty.clear(game)
-	_check(archived.size() == 1 and archived[0].outcome == "restarted", "Restart preserves previous run")
 	_check(log.document().run_id != first, "Runs have distinct identities")
+	_check(log.document().events.size() == 1 and log.document().outcome == "in_progress", "A new run starts a fresh record")
 	game.turns_left = 1
 	game.place(game.hand[0], Vector2i.ZERO)
 	game.settle()
@@ -259,9 +259,13 @@ func _test_storage() -> void:
 	_check(Store.save(log.document(), directory) == OK, "Checkpoint can be saved")
 	game.place(game.hand[0], Vector2i.ZERO)
 	_check(Store.save(log.document(), directory) == OK, "Checkpoint replaces the previous revision")
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(log.document().run_id + ".json")))
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(RecordConfig.FILE_NAME)))
 	_check(saved.events.size() == 2 and _state_at(saved).board.size() == 1, "Saved file contains the latest immutable state")
 	_check(saved.rules_hash == log.document().rules_hash, "Saved rule version matches the run")
+	game.start(Rules.TEST_SEED)
+	_check(Store.save(log.document(), directory) == OK, "The next run can be saved")
+	saved = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(RecordConfig.FILE_NAME)))
+	_check(DirAccess.get_files_at(directory) == PackedStringArray([RecordConfig.FILE_NAME]) and saved.run_id == log.document().run_id, "A new run replaces the previous run's file")
 
 func _state_at(doc: Dictionary, event_id: int = -1) -> Dictionary:
 	var state: Dictionary = doc.initial_state

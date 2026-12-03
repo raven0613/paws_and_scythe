@@ -13,7 +13,7 @@ const STARTING_MONEY = 5
 const HAND_LIMIT = 6
 const MAX_HAND_LIMIT = 10
 const MAX_PLAYS = 6
-const SETTLEMENTS = 6
+const SETTLEMENTS = 4
 const DISCARDS = 4
 const MAX_DISCARD = 5
 const SWAPS = 2
@@ -35,11 +35,14 @@ const HAND_NAMES = {
 	"straight": "順子", "flush": "同花", "full_house": "葫蘆", "four": "四條", "straight_flush": "同花順",
 }
 const HAND_ORDER = ["straight_flush", "four", "full_house", "flush", "straight", "three", "two_pair", "pair"]
-# 手動設定；tests/gameplay/curve_probe.gd 輸出模擬玩家的建議曲線供調整參考。
+# 手動設定，每列三關為一輪，對應一次 Boss 技能輪替；同輪的關卡依該輪的倍率成長，
+# 依序約為 x1.83、x1.75、x1.65、x1.6、x1.8。tests/gameplay/curve_probe.gd 量測只買貓牌的模擬玩家產出供調整參考。
 const LEVEL_TARGETS = [
-	300, 500, 900, 1200, 1800, 3000, 4500,
-	7000, 12000, 18000, 28000, 48000, 75000, 120000,
-	200000, 320000, 500000, 850000, 1300000, 2000000, 3500000,
+	600, 1100, 2000,
+	3600, 6300, 11000,
+	18000, 30000, 50000,
+	80000, 130000, 200000,
+	360000, 650000, 1200000,
 ]
 const TEST_SEED = 72603
 const TEST_SAMPLES = 64

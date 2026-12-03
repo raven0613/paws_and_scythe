@@ -15,7 +15,7 @@ var _description := ""
 func configure(value: Dictionary, bonuses: Dictionary) -> void:
 	item = value
 	_description = Catalog.DESCRIPTION.format({
-		"hand": Rules.HAND_NAMES[item.id], "upgrade": Catalog.TREATS[item.id].upgrade,
+		"hand": Rules.HAND_NAMES[item.id], "upgrade": Catalog.upgrade(item.id),
 		"current": bonuses[item.id], "next": Treats.upgrade(bonuses, item.id)[item.id],
 	})
 	var texture: Texture2D = load(Catalog.art(item.id))

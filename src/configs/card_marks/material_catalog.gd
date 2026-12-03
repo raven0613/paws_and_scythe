@@ -27,7 +27,7 @@ const MATERIALS = {
 	"neon": {"name": "霓虹框", "text": "本牌參與得分時，Combo 倍率 +{combo}；每次結算一次。",
 		"weight": 1, "tag": "虹", "color": Color("4fe0c8"), "combo_add": 0.75},
 	"gold": {"name": "金礦", "text": "每次參與得分，本牌累積 ${mine}，最多 ${cap}；從場上去除時立即獲得累積的金錢。",
-		"weight": 1, "tag": "礦", "color": Color("e8c547"), "mine": 1, "mine_cap": 4},
+		"weight": 1, "tag": "礦", "color": Color("e8c547"), "mine": 1, "mine_cap": 3},
 	"ghost": {"name": "幽靈", "text": "其他牌可以直接疊放在本牌上；被壓住時本牌不在場上，上方的牌離開後浮上來繼續生效。",
 		"weight": 1, "tag": "靈", "color": Color("b8c4e0"), "coverable": true},
 	"tracing": {"name": "描圖紙", "text": "可以點選或拖曳到場上的一張牌上，複製那張牌的點數與花色後回到手牌；出牌張數維持原狀。",

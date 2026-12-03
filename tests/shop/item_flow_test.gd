@@ -52,7 +52,7 @@ func _test_capacity() -> void:
 	_check(game.items_full() and not game.buy_item(0, false), "A full area blocks keeping another item")
 	var held: Array = game.items.duplicate()
 	_check(game.buy_item(0, true) and game.items == held, "A full area still allows buying for immediate use")
-	_check(game.hand_bonuses[item.id] == Rules.HAND_BONUSES[item.id] + Catalog.TREATS[item.id].upgrade, "Immediate use upgrades the hand")
+	_check(game.hand_bonuses[item.id] == Rules.HAND_BONUSES[item.id] + Catalog.upgrade(item.id), "Immediate use upgrades the hand")
 
 func _test_use() -> void:
 	var game := _shopping_run()
@@ -61,7 +61,7 @@ func _test_use() -> void:
 	var second := _stock(game, 1, 1)
 	game.buy_item(1, false)
 	_check(game.use_item(0) and game.items == [second], "Using consumes only the chosen item")
-	_check(game.hand_bonuses[first.id] == Rules.HAND_BONUSES[first.id] + Catalog.TREATS[first.id].upgrade, "Using in the shop upgrades the hand")
+	_check(game.hand_bonuses[first.id] == Rules.HAND_BONUSES[first.id] + Catalog.upgrade(first.id), "Using in the shop upgrades the hand")
 	_check(not game.use_item(1), "Missing items cannot be used")
 	game.status = Run.Status.LOST
 	_check(not game.use_item(0) and not game.sell_item(0), "Finished runs cannot use or sell items")

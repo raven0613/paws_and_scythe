@@ -25,7 +25,7 @@ func setup(game: RefCounted) -> void:
 
 func _checkpoint() -> void:
 	var error := Store.save(recorder.document())
-	button.tooltip_text = "本機紀錄：" + ProjectSettings.globalize_path(Config.DIRECTORY)
+	button.tooltip_text = "本機紀錄：" + ProjectSettings.globalize_path(Config.DIRECTORY.path_join(Config.FILE_NAME))
 	if error != OK:
 		button.tooltip_text = "自動保存失敗：%s；可使用匯出按鈕另存。" % error_string(error)
 

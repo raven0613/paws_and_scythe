@@ -95,8 +95,8 @@ const CASES = {
 	},
 	"old_grove": {
 		"cats": ["old_tree", "steadfast", "rooted", "locksmith", "late_bloomer"],
-		"state": {"settlements": 5, "clean_levels": 5},
-		"streak": 5,
+		"state": {"settlements": 3, "clean_levels": 5},
+		"streak": 3,
 		"lines": [
 			{"ranks": [2, 5, 8, 11, 13], "suits": [0, 0, 0, 0, 0], "origin": Vector2i.ZERO},
 			{"ranks": [9, 9, 9, 9], "suits": [0, 1, 2, 3], "origin": Vector2i(0, 2)},

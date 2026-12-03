@@ -9,4 +9,4 @@ const BUILDS = {
 }
 const PROBE_COUNTS = [0, 1, 2, 3, 4, 5]
 const PROBE_SAMPLES = 8
-const REPORT_TURNS = [3, 4, 5, 6]
+const REPORT_TURNS = [2, 3, 4]

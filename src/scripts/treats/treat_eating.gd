@@ -34,7 +34,7 @@ func play(visual: Control, artwork: Sprite2D, shadow: Sprite2D, id: String) -> v
 	for index in bites.size():
 		create_tween().tween_callback(_bite.bind(bites, index)).set_delay(Plan.time(index, bites.size(), Config.DURATION))
 	$gain.position = Vector2(visual.size.x / 2, -Config.GAIN_OFFSET)
-	$gain.begin(Catalog.gain_prefix(id), Catalog.TREATS[id].upgrade)
+	$gain.begin(Catalog.gain_prefix(id), Catalog.upgrade(id))
 	_raise()
 	set_process(true)
 	var timeline := create_tween()

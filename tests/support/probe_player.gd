@@ -7,7 +7,7 @@ const Card = preload("res://src/service/gameplay/card.gd")
 const BoardRules = preload("res://src/service/board/board_rules.gd")
 
 # 探針玩家：每次結算先棄掉沒有同點數的手牌，再依 PLAYS_BY_TURN 逐張放在含貓牌加成的即時最高分落點。
-# 回傳六次結算後各自的累積分數；提早達標後繼續量測相同資源的完整產出。
+# 回傳每次結算後的累積分數；提早達標後繼續量測相同資源的完整產出。
 static func measure(seed_value: int, cats: Array) -> Array:
 	var game = Run.new()
 	game.start(seed_value, cats)

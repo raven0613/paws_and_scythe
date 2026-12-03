@@ -1,7 +1,6 @@
 extends RefCounted
 
 signal updated
-signal archived(document: Dictionary)
 
 const Config = preload("res://src/configs/run_records/record_config.gd")
 const Snapshot = preload("res://src/service/run_records/record_snapshot.gd")
@@ -28,9 +27,6 @@ func _init(game: RefCounted) -> void:
 
 func _begin(kind: String, detail: Dictionary) -> void:
 	if kind == "start":
-		if not _data.is_empty():
-			finish("restarted")
-			archived.emit(document())
 		_data = {}
 		_state = {}
 		_groups = Groups.new()

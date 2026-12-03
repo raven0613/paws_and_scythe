@@ -5,7 +5,7 @@ const CAT_SLOTS = 2
 const ITEM_SLOTS = 2
 const PACK_SLOTS = 2
 # 重骰只刷新貓牌區；每次進入商店從 REROLL_BASE 起算，每重骰一次增加 REROLL_STEP。
-const REROLL_BASE = 3
+const REROLL_BASE = 2
 const REROLL_STEP = 1
 # 每格獨立依權重抽稀有度；抽中的稀有度沒有可上架的貓牌時，依 RARITY_ORDER 先往低稀有度、再往高稀有度遞補。
 const RARITY_ORDER = ["R", "SR", "SSR"]

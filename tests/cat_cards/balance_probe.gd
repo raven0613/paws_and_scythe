@@ -4,7 +4,7 @@ const Probe = preload("res://src/configs/gameplay/balance_probe_config.gd")
 const Balance = preload("res://src/configs/cat_cards/cat_balance_config.gd")
 const Player = preload("res://tests/support/probe_player.gd")
 
-# 各構築依持有張數量測六次結算的完整產出，列出中位總分與指定結算次數的中位累積分數。
+# 各構築依持有張數量測一關全部結算的完整產出，列出中位總分與指定結算次數的中位累積分數。
 func _init() -> void:
 	for count in Balance.PROBE_COUNTS:
 		for build_name in Balance.BUILDS:

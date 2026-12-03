@@ -27,24 +27,25 @@ func _test_catalog() -> void:
 	for id in Catalog.TREATS:
 		_check(ResourceLoader.exists(Catalog.art(id)), "Treat art exists: %s" % id)
 
+# 每個貓點心讓自己的牌型多一份開局達成分數。
 func _test_upgrade() -> void:
 	for id in Catalog.TREATS:
 		var upgraded := Treats.upgrade(Rules.HAND_BONUSES, id)
 		for kind in Rules.HAND_BONUSES:
-			var expected: int = Rules.HAND_BONUSES[kind] + (Catalog.TREATS[id].upgrade if kind == id else 0)
-			_check(upgraded[kind] == expected, "Upgrades raise only their own hand: %s" % id)
+			var expected: int = Rules.HAND_BONUSES[kind] * (2 if kind == id else 1)
+			_check(upgraded[kind] == expected, "Upgrades add one starting bonus to their own hand: %s" % id)
 		var twice := Treats.upgrade(upgraded, id)
-		_check(twice[id] == Rules.HAND_BONUSES[id] + Catalog.TREATS[id].upgrade * 2, "Repeated treats stack")
+		_check(twice[id] == Rules.HAND_BONUSES[id] * 3, "Repeated treats stack")
 
 # 升級後的達成分數就是新的基底，延伸加成以新基底計算。
 func _test_scoring() -> void:
 	var pair := _line([8, 8], [0, 1])
 	var upgraded := Treats.upgrade(Rules.HAND_BONUSES, "pair")
-	_check(_score(pair, upgraded) - _score(pair, Rules.HAND_BONUSES) == Catalog.TREATS.pair.upgrade, "Upgraded hands score from the new base")
+	_check(_score(pair, upgraded) - _score(pair, Rules.HAND_BONUSES) == Catalog.upgrade("pair"), "Upgraded hands score from the new base")
 	var straight := _line([2, 3, 4, 5, 6, 7], [0, 1, 0, 1, 0, 1])
 	var longer := Treats.upgrade(Rules.HAND_BONUSES, "straight")
 	var growth := 1 + (straight.size() - Rules.EXTENDED_MIN) * Rules.LENGTH_BONUS
-	_check(_score(straight, longer) - _score(straight, Rules.HAND_BONUSES) == Catalog.TREATS.straight.upgrade * growth, "Length bonus grows from the new base")
+	_check(_score(straight, longer) - _score(straight, Rules.HAND_BONUSES) == Catalog.upgrade("straight") * growth, "Length bonus grows from the new base")
 	_check(_score(straight, upgraded) == _score(straight, Rules.HAND_BONUSES), "Other hands keep their base")
 
 # 牌型辨識只依階級，低階牌型升級到高於高階牌型時採用的牌型維持不變。
@@ -67,7 +68,7 @@ func _test_run() -> void:
 	var before: float = game.preview().base
 	game.items = [{"kind": "treat", "id": "pair"}]
 	_check(game.use_item(0), "Treats can be used during play")
-	_check(game.preview().base - before == Catalog.TREATS.pair.upgrade, "Preview uses the upgraded base at once")
+	_check(game.preview().base - before == Catalog.upgrade("pair"), "Preview uses the upgraded base at once")
 	var upgraded: Dictionary = game.hand_bonuses
 	game.undo()
 	_check(game.hand_bonuses == upgraded and game.items.is_empty(), "Undo leaves used treats consumed")

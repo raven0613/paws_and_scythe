@@ -3,7 +3,6 @@ extends Node
 # 放牌、交換、挖牌、棄牌、刪除、撤銷與永久加分的卡牌動作。每張牌開始動作前送出 taking，讓其他演出先交回這張牌；
 # 從開始動作到交回原容器排版，moving 為真。
 signal taking(card: Control)
-signal _together_finished
 
 const Config = preload("res://src/configs/playing_card/action_animation_config.gd")
 const FlightConfig = preload("res://src/configs/playing_card/flight_animation_config.gd")
@@ -152,21 +151,30 @@ func play_undo_dig(card: Control) -> void:
 func play_blast(cards: Array) -> void:
 	await play_together(cards.map(func(card: Control): return play_dig.bind(card)))
 
-# 同時播放多段演出，最後一段完成的同一幀返回。
+# 同時播放多段演出，最後一段完成的同一幀返回；每次呼叫各自計數，全部演出當下就完成時直接返回。
 func play_together(motions: Array) -> void:
-	if motions.is_empty():
-		return
-	var pending := [motions.size()]
+	var together := Together.new(motions.size())
 	for motion in motions:
-		_then(motion, func():
-			pending[0] -= 1
-			if pending[0] == 0:
-				_together_finished.emit())
-	await _together_finished
+		_then(motion, together.done)
+	if together.pending > 0:
+		await together.finished
 
 func _then(motion: Callable, done: Callable) -> void:
 	await motion.call()
 	done.call()
+
+# 一次 play_together 的剩餘演出數，最後一段完成時送出 finished。
+class Together extends RefCounted:
+	signal finished
+	var pending: int
+
+	func _init(count: int) -> void:
+		pending = count
+
+	func done() -> void:
+		pending -= 1
+		if pending == 0:
+			finished.emit()
 
 # 蓋上材質或印章時，牌彈跳一次。
 func play_pop(card: Control) -> void:

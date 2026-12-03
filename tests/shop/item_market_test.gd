@@ -41,7 +41,7 @@ func _test_catalog() -> void:
 		_check(ResourceLoader.exists(Items.art(item)), "Items have art: %s" % item.id)
 		_check(not Items.summary(item).is_empty(), "Items have a summary: %s" % item.id)
 	for id in Catalog.TREATS:
-		_check(Items.summary({"kind": "treat", "id": id}).contains(str(Catalog.TREATS[id].upgrade)), "Treat summaries state the upgrade: %s" % id)
+		_check(Items.summary({"kind": "treat", "id": id}).contains(str(Catalog.upgrade(id))), "Treat summaries state the upgrade: %s" % id)
 
 func _test_weighted_pick() -> void:
 	var rng := _rng()

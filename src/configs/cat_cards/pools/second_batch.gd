@@ -19,7 +19,7 @@ const CARDS = {
 		"stage": "settlement",
 		"target": "multiplier",
 		"op": "add",
-		"value": 0.25,
+		"value": 0.5,
 		"condition": "always",
 		"measure": "discards_left",
 		"text": "本關每次尚未使用的棄牌機會，Combo 倍率 +{value}。",

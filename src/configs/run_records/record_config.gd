@@ -1,8 +1,10 @@
 extends RefCounted
 
-const SCHEMA_VERSION = 11
+const SCHEMA_VERSION = 12
 const INLINE_JSON_WIDTH = 135
+# 自動保存只保留目前這一場，新的一場第一次保存時取代上一場。
 const DIRECTORY = "user://run_records"
+const FILE_NAME = "current_run.json"
 const EXPORT_LABEL = "匯出本場 JSON"
 const FONT_SIZE = 18
 const RULE_SCRIPTS = {
