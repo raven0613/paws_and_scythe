@@ -14,6 +14,8 @@ const DELETE_SUFFIX = " · 永久刪除"
 const ITEM_HINT = "使用%s"
 # 選取描圖紙時，場上的牌在 Hover 顯示描圖提示。
 const TRACE_HINT = "描圖：複製這張牌的點數與花色"
+# 可以疊放的幽靈在 Hover 顯示疊放提示。
+const COVER_HINT = "疊放在這張幽靈上"
 
 static func number(value: float) -> String:
 	return str(roundi(value))

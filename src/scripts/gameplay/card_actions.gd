@@ -139,7 +139,7 @@ func picks_cell() -> bool:
 func cell_rings() -> int:
 	return targets.jump_rings(_game) if targets.moves(_game) else 0
 
-# 貓跳台可以落在還沒被壓住的其他幽靈上，以待放格顯示在幽靈上方。
+# 貓跳台可以落在還沒被壓住的其他幽靈上，這些幽靈呼吸並作為落點。
 func cell_covers() -> Array[Vector2i]:
 	var covers: Array[Vector2i] = []
 	var first: RefCounted = _first()
@@ -189,7 +189,7 @@ func swap(a: Vector2i, b: Vector2i) -> void:
 	finished.emit(false)
 
 # 選牌模式中可以作用的牌維持原樣並在 Hover 顯示提示，其餘手牌與場上的牌變暗；拖曳手牌只在一般出牌時開放。
-# 一般出牌時場上的牌都可以點選，選牌模式中只有可以作用的牌可以點選。
+# 一般出牌時場上的牌都可以點選，選牌模式中只有可以作用的牌可以點選；可以疊放的幽靈可以點選，Hover 顯示疊放提示。
 func refresh_views(active: bool) -> void:
 	var first: RefCounted = _first()
 	for card in _views:
@@ -202,9 +202,12 @@ func refresh_views(active: bool) -> void:
 	var tracer: RefCounted = _tracer()
 	for cell in _game.board:
 		var view: Control = _views[_game.board[cell]]
-		view.selection_enabled = active and (not targets.is_active() or targets.allows(_game, _game.board[cell], first))
+		var cover: bool = _board.cover_cell(view) != null
+		view.selection_enabled = active and (not targets.is_active() or targets.allows(_game, _game.board[cell], first) or cover)
 		if tracer != null and _game.can_trace(tracer, cell):
 			view.description_text = UI.TRACE_HINT
+		elif cover:
+			view.description_text = UI.COVER_HINT
 	for card in _views:
 		var box := -1
 		if card.free_operation() and _game.board.values().has(card):
@@ -228,13 +231,13 @@ func _apply(chosen: Array) -> void:
 	var vanish: Tween = _area.get_view(index).play_vanish()
 	_economy.collect_from((views + blasted).front(), _game.money - money)
 	if definition.get("deletes", false):
-		await _animator.play_delete(views[0])
+		await _animator.play_delete(views[0], definition.target == "board")
 		_views.erase(views[0].card)
 		views[0].queue_free()
 	elif definition.target == "cell":
 		await _leave_board(blasted, blasted.map(func(_view: Control): return 0))
 	elif definition.target == "move":
-		await _animator.play_place(views[0], _board.card_destination(chosen[1]))
+		await _animator.play_move(views[0], _board.card_destination(chosen[1]))
 		_board.prepare_return(views[0], chosen[1])
 	elif definition.get("face", false):
 		await _reshape(views)

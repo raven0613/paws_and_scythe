@@ -64,6 +64,7 @@ func _hover_content() -> Array:
 	return ["%s / %s" % [title, definition.rarity], description_text]
 
 # potency 為持有位置的效益倍數：說明與目前加成顯示調整後的數值，效果說明後方標示加倍或減半。
+# state 為 run_state 的 cat_display；between_levels 為真時，只看本關的目前加成與狀態不列出。
 # 變身中的 Copy Cat 以對象的卡面、稀有度與說明呈現，名稱後方標示 Copy Cat；維持原樣時以 upcoming 列出下一關的形態，
 # 格式見 cat_forms.gd 的 upcoming。
 func configure(id: String, state: Dictionary, potency := 1.0, upcoming := {}) -> void:
@@ -76,7 +77,8 @@ func configure(id: String, state: Dictionary, potency := 1.0, upcoming := {}) ->
 	if definition.has("value"):
 		overrides.value = Effects.shown_value(definition, potency)
 	description_text = Catalog.description(form_id, overrides) + _potency_tag(potency)
-	if Config.CURRENT_AMOUNT_MEASURES.has(definition.get("measure")):
+	var measure: String = definition.get("measure", "")
+	if Config.RUN_AMOUNT_MEASURES.has(measure) or (Config.LEVEL_AMOUNT_MEASURES.has(measure) and not state.between_levels):
 		var amount := Effects.amount(definition, state, -1, potency)
 		var current: String = Config.CURRENT_AMOUNT_TEXT if definition.op == "add" else Config.CURRENT_MULTIPLIER_TEXT
 		description_text += "\n" + current % Numbers.precise(amount)
@@ -85,20 +87,24 @@ func configure(id: String, state: Dictionary, potency := 1.0, upcoming := {}) ->
 		var form: String = Config.NO_FORM_TEXT if upcoming.form.is_empty() else Catalog.CARDS[upcoming.form].name
 		description_text += "\n" + (Config.SAME_FORM_TEXT if upcoming.same else Config.NEXT_FORM_TEXT) % form
 
-# 依本局狀態列出的說明：剩下的次數，還沒取得的貓牌例如商店的貨架顯示滿額；懸賞貓本關的牌型；挖寶貓待兌現的錢袋；
-# 鍍金貓本關的材質；廚師貓本關目前得分最多的牌型。
+# 依本局狀態列出的說明：剩下的次數，還沒取得的貓牌例如商店的貨架顯示滿額；挖寶貓待兌現的錢袋。
+# 關卡進行中另外列出懸賞貓本關的牌型、鍍金貓本關的材質、廚師貓本關目前得分最多的牌型與編織貓目前的交錯牌數。
 func _status_lines(rules: Dictionary, state: Dictionary) -> String:
 	var lines := ""
 	if rules.has("charges"):
-		lines += "\n" + Config.CHARGE_TEXTS[rules.charge_use] % state.get("charges", {}).get(form_id, rules.charges)
-	if rules.has("bounty") and state.has("bounty_kind"):
-		lines += "\n" + Config.BOUNTY_TEXT % Rules.HAND_NAMES[state.bounty_kind]
+		lines += "\n" + Config.CHARGE_TEXTS[rules.charge_use] % state.charges.get(form_id, rules.charges)
 	if rules.has("bag_min"):
-		lines += "\n" + Config.BAGS_TEXT % state.get("bags", 0)
-	if rules.has("gild") and state.has("gild_material"):
+		lines += "\n" + Config.BAGS_TEXT % state.bags
+	if state.between_levels:
+		return lines
+	if rules.has("bounty"):
+		lines += "\n" + Config.BOUNTY_TEXT % Rules.HAND_NAMES[state.bounty_kind]
+	if rules.has("gild"):
 		lines += "\n" + Config.GILD_TEXT % Materials.MATERIALS[state.gild_material].name
-	if rules.has("cook") and not state.get("favorite_kind", "").is_empty():
+	if rules.has("cook") and not state.favorite_kind.is_empty():
 		lines += "\n" + Config.FAVORITE_TEXT % Rules.HAND_NAMES[state.favorite_kind]
+	if rules.has("weaver"):
+		lines += "\n" + Config.WEAVE_TEXT % state.weave_cards
 	return lines
 
 static func _potency_tag(potency: float) -> String:

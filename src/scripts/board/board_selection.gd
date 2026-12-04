@@ -1,7 +1,8 @@
 extends Node
 
-# 場上的牌的選取：依點選順序記錄選取的牌。選取時以根節點放大彈出並旋轉抖動，停在 SELECTED_SCALE 並位於其他牌上層；
-# 取消時縮回原尺寸。卡面 visual 留給 Hover 呼吸與牌型回饋，兩者的縮放疊加。
+# 場上的牌的選取：依點選順序記錄選取的牌。選取時以根節點放大彈出並旋轉抖動，停在 SELECTED_SCALE，
+# 位於 SELECTED_LAYER 並移到同層最上方，因此最後點選的牌蓋在其他選取的牌上；取消時縮回原尺寸。
+# 卡面 visual 留給 Hover 呼吸與牌型回饋，兩者的縮放與圖層疊加在選取之上。
 const Config = preload("res://src/configs/board/board_config.gd")
 const PopBurst = preload("res://src/scripts/motion/pop_burst.gd")
 
@@ -10,9 +11,6 @@ var _tweens: Dictionary = {}
 
 func cards() -> Array:
 	return _selected.map(func(view: Control): return view.card)
-
-func has(view: Control) -> bool:
-	return _selected.has(view)
 
 func toggle(view: Control) -> void:
 	if _selected.has(view):
@@ -43,6 +41,7 @@ func rest_layer(view: Control) -> int:
 func _pop(view: Control) -> void:
 	_stop(view)
 	view.z_index = Config.SELECTED_LAYER
+	view.get_parent().move_child(view, -1)
 	_tweens[view] = PopBurst.play(self, view, Config.SELECT_PEAK, Config.SELECT_POP, Config.SELECTED_SCALE)
 
 func _settle(view: Control, animated: bool) -> void:

@@ -6,6 +6,8 @@ const Breath = preload("res://src/service/motion/breath_pulse.gd")
 var _cards: Control
 var _enabled := false
 var _hovered: Control
+# 離手的牌，交給出牌、拖曳與描圖的動作，不回應 Hover。
+var _held: Control
 var _states: Dictionary = {}
 
 # 位移、縮放與透視傾斜作用於卡牌 visual 子節點，根節點固定在槽位負責輸入，浮起時 Hover 範圍維持不變。
@@ -19,6 +21,15 @@ func set_enabled(enabled: bool) -> void:
 	_enabled = enabled
 	if not enabled:
 		_reset()
+
+# 離手的牌立即歸位並不再回應 Hover；card 為 null 時交回排版。
+func hold(card: Control) -> void:
+	_held = card
+	if card != null and _states.has(card):
+		_states[card].tween.kill()
+		_settle(card)
+		if _hovered == card:
+			_hovered = null
 
 func _process(delta: float) -> void:
 	if not _enabled:
@@ -44,14 +55,13 @@ func _hovered_card() -> Control:
 	if control == null:
 		return null
 	for card in _cards.get_children():
-		if card.visible and (control == card or card.is_ancestor_of(control)):
+		if card != _held and card.visible and (control == card or card.is_ancestor_of(control)):
 			return card
 	return null
 
 # 未選取的牌上浮，選取中的牌已因選取上移，改為原地呼吸一次；兩者都拉到最上層並依滑鼠透視傾斜。
 func _enter(card: Control) -> void:
-	var state: Dictionary = _states.get(card, {"lift": 0.0, "tilt": Vector2.ZERO, "scale": 1.0, "pulse": {},
-		"layer": card.z_index, "tween": null})
+	var state: Dictionary = _states.get(card, {"lift": 0.0, "tilt": Vector2.ZERO, "scale": 1.0, "pulse": {}, "tween": null})
 	_states[card] = state
 	state.released = false
 	card.z_index = Config.HOVER_LAYER
@@ -73,7 +83,7 @@ func _tween_lift(state: Dictionary, target: float, duration: float, transition: 
 	state.tween = create_tween().set_trans(transition).set_ease(Tween.EASE_OUT)
 	state.tween.tween_method(func(value: float): state.lift = value, state.lift, target, duration)
 
-# 離開時以 Quad Out 歸位並回正，呼吸播完後回到原圖層。
+# 離開時以 Quad Out 歸位並回正，呼吸播完後回到手牌的圖層 0。
 func _release(card: Control) -> void:
 	var state: Dictionary = _states[card]
 	state.tween.kill()
@@ -103,7 +113,7 @@ func _settle(card: Control) -> void:
 	visual.scale = Vector2.ONE
 	visual.position = Vector2.ZERO
 	card.set_tilt(Vector2.ZERO, Config.HOVER_PERSPECTIVE)
-	card.z_index = _states[card].layer
+	card.z_index = 0
 	_states.erase(card)
 
 func _reset() -> void:

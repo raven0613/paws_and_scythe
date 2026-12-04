@@ -7,6 +7,7 @@ const Config = preload("res://src/configs/combo/combo_config.gd")
 const Entry = preload("res://src/configs/combo/combo_entry.gd")
 const Sequence = preload("res://src/service/combo/combo_sequence.gd")
 const Transition = preload("res://src/service/combo/group_transition.gd")
+const Stack = preload("res://src/service/combo/combo_stack.gd")
 const Animator = preload("res://src/scripts/combo/combo_animator.gd")
 const IdleAnimator = preload("res://src/scripts/combo/combo_idle_animator.gd")
 const RowScene = preload("res://src/scenes/combo/combo_row.tscn")
@@ -39,6 +40,12 @@ var entries: Array[Entry]:
 	set(value):
 		shadow_color = value
 		_refresh_rows()
+
+# 清單可用的高度，由 gameplay 依貓牌區的位置設定；排不下時壓縮列距。
+var height_limit := INF:
+	set(value):
+		height_limit = value
+		_layout_rows()
 
 var _sequence = Sequence.new()
 var _layouts: Array[Dictionary] = []
@@ -177,7 +184,7 @@ func _configure_row(row: Control, entry: Entry, index: int) -> void:
 	row.modulate = Color.WHITE
 	row.frame_index = layout.frame_index
 	var release := entry.kind == Config.RELEASE_KIND
-	row.frame_color = Config.RELEASE_FRAME_COLOR if release else frame_color
+	row.blend_frame(Config.RELEASE_FRAME_COLOR if release else (Config.FRESH_FRAME_COLOR if entry.fresh else frame_color))
 	row.text_color = text_color
 	row.score_color = Config.RELEASE_SCORE_COLOR if release else score_color
 	row.shadow_color = shadow_color
@@ -193,18 +200,25 @@ func _refresh_rows() -> void:
 	_updating = false
 	_layout_rows()
 
+# 各條依序往下排列，總高超過 height_limit 時等比例壓縮各條的位置，見 combo_stack.gd。
 func _layout_targets() -> Array[Vector2]:
 	var targets: Array[Vector2] = []
 	var bottom := 0.0
 	var width := 0.0
+	var last_height := 0.0
 	for index in _rows.size():
 		var row := _rows[index]
 		var layout: Dictionary = _layouts[index]
 		targets.append(Vector2(layout.offset_x, bottom))
 		if row.visible:
 			bottom += row.size.y + Config.ROW_GAP
+			last_height = row.size.y
 			width = maxf(width, row.size.x + Config.OFFSET_MAX + Config.SHADOW_OFFSET.x)
-	var content_size := Vector2(width, maxf(0.0, bottom - Config.ROW_GAP))
+	var content := maxf(0.0, bottom - Config.ROW_GAP)
+	var factor := Stack.squeeze(content, last_height, height_limit)
+	for index in targets.size():
+		targets[index].y *= factor
+	var content_size := Vector2(width, minf(content, height_limit))
 	$rows.size = content_size
 	custom_minimum_size = content_size
 	size = content_size

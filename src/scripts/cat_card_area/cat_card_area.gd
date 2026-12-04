@@ -42,6 +42,10 @@ func _ready() -> void:
 		add_child(_drag)
 	_update_layout()
 
+# 背景頂端在畫布上的 y 座標，Combo 清單排到這裡為止。
+func background_top() -> float:
+	return ($cat_card_bg.get_global_transform() * $cat_card_bg.get_rect()).position.y
+
 # 持有清單、排序或張數改變時重新設定卡面，Hover 立即反映新排別的效益標示；copied 為 Copy Cat 上一關變成的貓牌。
 func show_loadout(ids: Array, state: Dictionary, copied: String) -> void:
 	_menu.close()

@@ -20,7 +20,7 @@ var hand_counts: Dictionary = {}
 # 本關給貓牌讀取的紀錄：第 2 次結算的得分 second_score、本關是否已雙響 double_done，以及本關各牌型的得分次數 kind_counts。
 var level_records: Dictionary = {}
 # 本關開始時貓牌的發動，每筆為 {"id", "kind"}：placed 另有放下的印章牌 card，blocked 另有被擋住的格子 cell，
-# crafted 另有加入手牌的材質牌 card，drawn 另有先抽的張數 count。
+# crafted 另有加入手牌的材質牌 card，drawn 另有先抽的張數 count 與第一張 card。
 var cat_openings: Array = []
 # 最近一次結算後的貓牌變化：cat_upkeep 為扣次數，格式見 cat_loadout.gd 的 spend_charges；cat_income 為立即給的錢，格式見 cat_income.gd；
 # sprawl_fees 為違建貓的費用，每筆為 {"id", "paid", "removed"}，removed 為錢不夠時拆除的牌。
@@ -111,6 +111,14 @@ func cat_state() -> Dictionary:
 	state.merge(cats.measures({"razed_score": turn_gains.razed_score}))
 	return state
 
+# 貓牌說明讀取的狀態：cat_state 加上 preview 中編織貓計算的交錯牌數 weave_cards，以及過關後到下一關開始前為真的
+# between_levels，此時只看本關的說明隱藏，避免商店顯示上一關的數值。
+func cat_display(preview: Dictionary) -> Dictionary:
+	var state := cat_state()
+	state.weave_cards = CatIncome.crossings(preview.groups)
+	state.between_levels = status == Status.LEVEL_CLEARED
+	return state
+
 # 依目前的貓牌規則與牌型記憶辨識 layout 上的牌型；流浪貓讓場上所有的牌都可以觸發高牌保底分。
 func _evaluate(layout: Dictionary) -> Dictionary:
 	return Scoring.evaluate(layout, CatRules.high_sources(cats.ids, cats.forms, layout, played), CatRules.extended_min(cats.ids, cats.forms), hand_bonuses, memory, CatRules.aging(cats.ids, cats.forms))
@@ -188,7 +196,7 @@ func _open_level() -> void:
 			hand.append(card)
 			last_draw.append({"card": card, "remaining": deck.draw_pile.size()})
 		if not marked.is_empty():
-			cat_openings.append({"id": id, "kind": "drawn", "count": marked.size()})
+			cat_openings.append({"id": id, "kind": "drawn", "count": marked.size(), "card": marked[0]})
 
 func _new_card() -> Card:
 	return deck.create(cats.rng.randi_range(1, Config.RANKS.size()), cats.rng.randi_range(0, Config.SUITS.size() - 1))

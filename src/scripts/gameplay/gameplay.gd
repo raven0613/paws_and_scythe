@@ -4,6 +4,7 @@ const UI = preload("res://src/configs/gameplay/gameplay_ui_config.gd")
 const Run = preload("res://src/service/gameplay/run_state.gd")
 const Card = preload("res://src/service/gameplay/card.gd")
 const ComboEntries = preload("res://src/scripts/gameplay/combo_entries.gd")
+const ComboConfig = preload("res://src/configs/combo/combo_config.gd")
 const CardScene = preload("res://src/scenes/playing_card.tscn")
 const Dealer = preload("res://src/scripts/hand_area/hand_dealer.gd")
 const TestPicker = preload("res://src/scenes/test_entry/test_picker.tscn")
@@ -70,7 +71,8 @@ func _ready() -> void:
 	_group_presenter.completed.connect(_finish_group_feedback)
 	_card_animator.taking.connect(_group_presenter.release)
 	_dealer.completed.connect(_finish_deal)
-	_dealer.card_emitted.connect($resources_display.set_deck_count)
+	_dealer.card_emitted.connect(_on_card_dealt)
+	_dealer.card_landed.connect(_openings.landed)
 	add_child(_presenter)
 	_presenter.setup($settlement_score, $combo, $level_board, $cat_card_area, $board, self)
 	_presenter.completed.connect(_complete_settlement)
@@ -84,6 +86,8 @@ func _ready() -> void:
 	_drag.released.connect(_plays.drop)
 	$action_buttons.action_requested.connect(_on_action_requested)
 	$combo.group_hovered.connect(_on_group_hovered)
+	$cat_card_area.item_rect_changed.connect(_fit_combo)
+	_fit_combo.call_deferred()
 	$camera_controls.auto_changed.connect($board.set_auto_follow)
 	$camera_controls.zoom_requested.connect($board.zoom_center)
 	$camera_controls.reset_requested.connect($board.fit_all_cards)
@@ -99,7 +103,7 @@ func _ready() -> void:
 	add_child(_coins)
 	add_child(_economy)
 	_economy.setup(game, $level_reward, $shop, $cat_card_area, $convert_card_area, $resources_display, _coins, $level_board)
-	_economy.loadout_changed.connect(_refresh)
+	_economy.holdings_changed.connect(_refresh)
 	_economy.busy_changed.connect(_on_economy_busy)
 	_economy.next_level_requested.connect(_next_level)
 	add_child(_aftermath)
@@ -220,7 +224,7 @@ func _refresh(animate_groups := false) -> void:
 	$hand_area.show_cards(hand_views)
 	_preview = game.preview()
 	var entries := ComboEntries.build(_preview)
-	$cat_card_area.show_loadout(game.cats.ids, game.cat_state(), game.cats.copied)
+	$cat_card_area.show_loadout(game.cats.ids, game.cat_display(_preview), game.cats.copied)
 	$convert_card_area.show_items(game.items, game.hand_bonuses)
 	$resources_display.set_board_count(game.board_count(), game.board_limit())
 	$resources_display.set_deck_total(game.deck.cards.size())
@@ -234,12 +238,16 @@ func _refresh(animate_groups := false) -> void:
 		_group_presenter.sync(entries)
 	_update_input()
 
-# 放牌飛向格子期間只開放選取手牌。
+# 點選可以疊放的幽靈時疊放到它所在的格子；放牌飛向格子期間只開放選取手牌。
 func _on_card_requested(view: Control) -> void:
 	if game.status != Run.Status.PLAYING:
 		return
 	if not _busy:
-		await _actions.request(view)
+		var cover: Variant = $board.cover_cell(view)
+		if cover != null:
+			await _place_selected_card(cover)
+		else:
+			await _actions.request(view)
 	elif _hand_open and game.hand.has(view.card):
 		$hand_area.select_card(view)
 
@@ -348,22 +356,27 @@ func _complete_settlement() -> void:
 	await _aftermath.play()
 	_refresh_and_deal()
 
+# 每關開始的發牌同時播放貓牌的開局發動，見 opening_presenter.gd。
 func _refresh_and_deal() -> void:
 	_busy = true
 	_refresh()
 	$resources_display.set_deck_count(game.deck.draw_pile.size())
+	if _opening:
+		_opening = false
+		_openings.begin(game.last_draw.map(func(entry: Dictionary): return entry.card))
 	if game.last_draw.is_empty():
 		_finish_deal()
 	else:
 		$resources_display.set_deck_count(game.last_draw[0].remaining + 1)
 		_dealer.play(game.last_draw, _views, $resources_display.deal_origin())
 
-# 發牌完成後恢復操作，每關開始時接著播放貓牌的開局發動；過關進入過關獎勵，敗北與整場通關顯示結果。
+func _on_card_dealt(view: Control, remaining: int) -> void:
+	$resources_display.set_deck_count(remaining)
+	_openings.departed(view)
+
+# 發牌完成後恢復操作；過關進入過關獎勵，敗北與整場通關顯示結果。
 func _finish_deal() -> void:
 	_busy = false
-	if _opening:
-		_opening = false
-		_openings.play()
 	$resources_display.set_deck_count(game.deck.draw_pile.size())
 	_update_input()
 	if game.status == Run.Status.LEVEL_CLEARED:
@@ -399,7 +412,7 @@ func _update_input() -> void:
 		and game.can_play() and game.has_spot(selected[0])
 	var picking: bool = active and _actions.picks_cell()
 	var held: RefCounted = _drag.card.card if dragging else (selected[0] if placing else null)
-	# 描圖紙落在幽靈上時描圖，幽靈所在格不顯示疊放的待放格。
+	# 描圖紙落在幽靈上時描圖，這些幽靈不作為疊放的目標。
 	var traces: Array[Vector2i] = []
 	var covers: Array[Vector2i] = []
 	var rings := 0
@@ -428,6 +441,10 @@ func _update_input() -> void:
 	for action in [&"swap", &"remove"]:
 		actions.get_node(NodePath(action)).modulate = UI.ACTIVE_MODE_COLOR if targets.kind == action else Color.WHITE
 
+# Combo 清單排到貓牌區背景頂端保留 CAT_AREA_GAP 為止；畫面高度改變時貓牌區跟著底部移動，可用高度隨之更新。
+func _fit_combo() -> void:
+	$combo.height_limit = $cat_card_area.background_top() - $combo.global_position.y - ComboConfig.CAT_AREA_GAP
+
 func _on_group_hovered(cells: Array) -> void:
 	if not _busy and not _group_presenter.active and _drag.card == null:
 		$board.focus_group(cells)
@@ -441,11 +458,11 @@ func _refresh_marks() -> void:
 				if not marks.has(cell):
 					marks[cell] = []
 				marks[cell].append(UI.GROUP_COLORS[group.kind])
-	# 選取的場上牌亮起；飛行中的牌由動作接手標示，落定後再刷新。
+	# 飛行中的牌由動作接手標示，落定後再刷新。
 	for cell in game.board:
 		var view: Control = _views[game.board[cell]]
 		if not _card_animator.moving(view):
-			view.set_marks(marks.get(cell, []), $board.is_selected(view))
+			view.set_marks(marks.get(cell, []))
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not _busy:

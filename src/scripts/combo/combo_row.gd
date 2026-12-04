@@ -7,6 +7,9 @@ const Config = preload("res://src/configs/combo/combo_config.gd")
 @onready var _count = $spacing/idle/visual/caption/score.motion
 var _initial_score := 0.0
 var description_text := ""
+var _framed := false
+var _frame_target := Color.BLACK
+var _frame_tween: Tween
 
 @export var hand_name: String = "":
 	set(value):
@@ -41,7 +44,7 @@ var description_text := ""
 
 
 func _ready() -> void:
-	$spacing/idle/visual/caption.z_index = Feedback.LABEL_LAYER
+	$spacing.z_index = Feedback.LABEL_LAYER
 	$spacing/idle/visual/caption/hand.minimum_size_changed.connect(_fit_text)
 	$spacing/idle/visual/caption/score.minimum_size_changed.connect(_fit_text)
 	_refresh_score()
@@ -98,6 +101,21 @@ func _fit_text() -> void:
 	$spacing/idle/visual/caption.position = Config.TEXT_PADDING
 	$spacing/idle/visual/caption.size = size - Config.TEXT_PADDING * 2
 
+
+# 第一次設定外框色時直接套用；之後換色時，顯示中的列在 FRAME_BLEND_DURATION 內補間到新的顏色。
+func blend_frame(color: Color) -> void:
+	if _framed and color == _frame_target:
+		return
+	var animated := _framed and visible and is_inside_tree() and not Engine.is_editor_hint()
+	_framed = true
+	_frame_target = color
+	if _frame_tween:
+		_frame_tween.kill()
+	if not animated:
+		frame_color = color
+		return
+	_frame_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_frame_tween.tween_property(self, "frame_color", color, Config.FRAME_BLEND_DURATION)
 
 func prepare_settlement() -> void:
 	pivot_offset = size / 2

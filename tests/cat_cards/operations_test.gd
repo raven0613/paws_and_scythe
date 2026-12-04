@@ -298,7 +298,8 @@ func _test_keen_eye() -> void:
 	var limit: int = Catalog.CARDS.keen_eye.rules.marked_draw
 	var marked: Array = game.hand.filter(func(card: Card): return card.material == "frame")
 	_check(marked.size() >= limit and game.hand.size() == game.hand_limit, "Marked cards are drawn first within the hand limit")
-	_check(game.cat_openings == [{"id": "keen_eye", "kind": "drawn", "count": limit}], "The opening lists the early draws")
+	_check(game.cat_openings == [{"id": "keen_eye", "kind": "drawn", "count": limit, "card": game.hand[0]}], "The opening lists the early draws")
+	_check(marked.has(game.hand[0]), "The opening points at the first early draw")
 
 # 整副牌會因產生的牌變多：獻祭貓讀取另外記下的永久刪除數，瘦身貓與精兵貓只在整副牌少於標準牌庫時生效。
 func _test_deck_growth() -> void:

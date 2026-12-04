@@ -17,6 +17,7 @@ func _init() -> void:
 	_test_battery_floor()
 	_test_ring()
 	_test_conveyor()
+	_test_conveyor_batches()
 	_test_magnet()
 	_test_anchor()
 	print("Seal effects: %d failures" % failures)
@@ -129,10 +130,29 @@ func _test_conveyor() -> void:
 	game.settle()
 	_check(game.board[Vector2i.UP] == lower and game.board[Vector2i.DOWN] == upper, "A conveyor swaps the cards above and below")
 	_check(game.board[Vector2i(1, 1)] == lone and not game.board.has(Vector2i(1, -1)), "A single card moves to the other side")
+	_check(game.aftermath.conveys.size() == 1 and game.aftermath.conveys[0].conveyors.size() == 2, "Conveyors on the same row act in one batch")
 	game.board[Vector2i.UP].material = "chain"
 	game.place(game.hand[0], Vector2i(-1, 0))
 	game.settle()
 	_check(game.board[Vector2i.UP] == lower and game.board[Vector2i.DOWN] == upper, "A chained card stops the conveyor")
+
+# 傳送帶由上往下分批發動，每張只發動一次：上下相鄰的兩張依序把對方搬到自己上方，最後維持原本的上下順序並一起往上移兩格；
+# 被移到上方的傳送帶在下一批於當下的位置發動。
+func _test_conveyor_batches() -> void:
+	var game := _game()
+	var top := _put(game, Vector2i(0, -1))
+	var first := _put(game, Vector2i.ZERO)
+	var second := _put(game, Vector2i.DOWN)
+	var bottom := _put(game, Vector2i(0, 2))
+	first.stamp("conveyor")
+	second.stamp("conveyor")
+	game.place(game.hand[0], Vector2i.RIGHT)
+	game.settle()
+	var conveys: Array = game.aftermath.conveys
+	_check(conveys.size() == 2 and conveys[0].conveyors == [first] and conveys[1].conveyors == [second], "The upper conveyor acts first and each conveyor acts once")
+	_check(conveys[0].moves.size() == 2 and conveys[1].moves.size() == 1, "Each batch lists only its own moves")
+	_check(game.board.get(Vector2i(0, -2)) == first and game.board.get(Vector2i(0, -1)) == second, "Both conveyors climb two cells and keep their order")
+	_check(not game.board.has(Vector2i.ZERO) and game.board.get(Vector2i.DOWN) == top and game.board.get(Vector2i(0, 2)) == bottom, "The rest of the column stays behind")
 
 # 磁鐵牌被挖掉或被炸藥包去除時回到手牌，撤銷挖牌時回到原格；手牌達上限時進入棄牌堆。
 func _test_magnet() -> void:

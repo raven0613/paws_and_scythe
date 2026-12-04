@@ -7,6 +7,7 @@ const Entry = preload("res://src/configs/combo/combo_entry.gd")
 const CatText = preload("res://src/scripts/cat_cards/cat_score_text.gd")
 
 # Combo 清單依預覽的牌型排列，已去除的撲滿接在最後，顯示等待下一次結算入帳的分數。
+# 上次結算時不存在、這次得分的牌型標為本回合新成立。
 static func build(preview: Dictionary) -> Array[Entry]:
 	var entries: Array[Entry] = []
 	for index in preview.groups.size():
@@ -18,6 +19,7 @@ static func build(preview: Dictionary) -> Array[Entry]:
 		entry.cells = group.cells
 		entry.direction = group.direction
 		entry.kind = group.kind
+		entry.fresh = group.fresh and group.scoring
 		entries.append(entry)
 	for release in preview.releases:
 		var entry := Entry.new()

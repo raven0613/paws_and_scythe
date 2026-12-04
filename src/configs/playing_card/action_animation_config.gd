@@ -1,6 +1,9 @@
 extends RefCounted
 
+# 動作期間的圖層：經過牌庫或手牌的飛行與去除到棄牌堆的下落位於畫面的 FLIGHT_LAYER，蓋在介面上；
+# 只在場上移動的牌位於盤面內的 BOARD_FLIGHT_LAYER，高於盤面內的其他狀態，整個盤面留在介面之下，見 board_config.gd。
 const FLIGHT_LAYER = 20
+const BOARD_FLIGHT_LAYER = 8
 # 放牌與撤銷出牌：離開桌面的高度在飛行進度 PLACE_APEX 時最高，之前快速升起、之後加速落下拍上目的地；
 # 最高時牌面抬到上方牌高 PLACE_ARC_HEIGHT 倍的位置，牌面放大與陰影偏移見 flight_animation_config。
 const PLACE_FLIGHT_DURATION = 0.26
@@ -42,8 +45,9 @@ const DELETE_LIFT_HEIGHT = 0.2
 const DELETE_LIFT_DURATION = 0.14
 const DELETE_SHRINK_DURATION = 0.26
 const DELETE_SPIN = 2.4
-# 蓋上材質或印章的牌放大到 STAMP_POP_SCALE 再回彈並抖動。
+# 蓋上材質或印章、年輪成長與傳送帶發動的牌放大到 STAMP_POP_SCALE 再回彈並抖動，期間高出原圖層 POP_RAISE。
 const STAMP_POP_SCALE = 1.2
+const POP_RAISE = 1
 const STAMP_POP = {"rise": 0.1, "settle": 0.4, "shake": 0.32, "tilt": 0.12, "cycles": 4.0, "decay": 1.6}
 # 擋住門神貓的牌在 BLOCKED_DURATION 內以 BLOCKED_COLOR 呼吸閃紅 BLOCKED_PULSES 次，同時左右微震 BLOCKED_SHAKES 次、
 # 幅度 BLOCKED_SHAKE 像素並逐漸收小。

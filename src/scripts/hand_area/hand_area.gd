@@ -110,11 +110,12 @@ func select_card(card: Control) -> void:
 	_update_layout()
 	selection_changed.emit()
 
-# 拖曳中的牌由拖曳與落牌演出接手位置，排版略過這張牌並保留空出的槽位；card 為 null 時交回排版。
+# 離手的牌由出牌、拖曳與描圖演出接手位置與 Hover，排版略過這張牌並保留空出的槽位；card 為 null 時交回排版。
 func hold(card: Control) -> void:
 	if card != null:
 		_stop_slide(card)
 	_held = card
+	_hover.hold(card)
 
 # 離手的牌停在當下位置，交給出牌與棄牌動作接手。
 func _stop_slide(card: Control) -> void:

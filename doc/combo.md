@@ -4,13 +4,19 @@
 
 ## 外觀與多國語系
 
-三張 `combo_frame_01`～`03` 為可上色素材，框色預設 `#6082B5`，牌型文字為 `#D8E5FA`，分數為 `#FFF0C2`，陰影為 `#151C28`。框與陰影各使用 NinePatchRect，四側保留 8 px，文字加長時加寬中間區域，文字縮短時恢復到對應框形的原始寬度。文字透過 Godot 的 `tr(hand_name)` 翻譯牌型名稱，語系改變時重新量測文字與更新尺寸。
+三張 `combo_frame_01`～`03` 為可上色素材，框色預設 `#6082B5`，牌型文字為 `#D8E5FA`，分數為 `#FFF0C2`，陰影為 `#151C28`。本回合新成立的得分牌型使用 `combo_config.gd` 的 `FRESH_FRAME_COLOR` 外框；新成立指上次結算時不存在的同一組牌型，同一組的定義見 [貓牌系統](cat_card.md#同一組牌型)，每關第一次結算前的得分牌型都屬於新成立。結算入帳後這些列在 `FRAME_BLEND_DURATION` 內以 Sine In Out 補間回一般外框色。被王牌貓排除的組使用一般外框，結算時與其他排除的列一起變暗。框與陰影各使用 NinePatchRect，四側保留 8 px，文字加長時加寬中間區域，文字縮短時恢復到對應框形的原始寬度。文字透過 Godot 的 `tr(hand_name)` 翻譯牌型名稱，語系改變時重新量測文字與更新尺寸。
 
 選取 combo 根節點，可在 Inspector 設定 `Frame Color`、`Text Color`、`Score Color` 與 `Shadow Color`。之後背景換色時，主題流程可同時設定這些屬性，框色會更新，文字與陰影維持各自指定的顏色。
 
 ## 撲滿條
 
 撲滿或金撲滿從場上去除時，清單最後出現一條撲滿條，名稱為印章名稱，分數為釋放的儲存分數，框色與分數色為 `combo_config.gd` 的 `RELEASE_FRAME_COLOR` 與 `RELEASE_SCORE_COLOR`。撲滿條沒有組成的牌，Hover 標題只顯示名稱，說明為 `RELEASE_TEXT`；它不算 Combo 數，在下一次結算的最後入帳，入帳後消失。撤銷挖牌讓撲滿回到場上時，撲滿條隨之退場。
+
+## 排列與壓縮
+
+清單從關卡面板下方往下排列，各條以 `ROW_GAP` 隔開，底部排到貓牌區背景頂端並保留 `CAT_AREA_GAP` 為止。gameplay 在開局與貓牌區位置改變時，以貓牌區背景頂端與清單頂端的距離設定 combo 的 `height_limit`；畫面比例使貓牌區跟著底部上下移動時，可用高度隨之更新，因此任何螢幕高度都以實際距離判定。排不下時，`src/service/combo/combo_stack.gd` 把各條頂端的位置等比例縮小，最後一條的底部貼齊可用高度，條與條依序重疊，後面的條蓋在前面的條上方，每條露出上緣。整條 combo 條位於 `score_feedback_config.gd` 的 `LABEL_LAYER`，蓋在貓牌區之上。
+
+Hover 或結算亮相聚焦的條移到清單最上方，整條接收滑鼠並蓋在重疊的條上；推開鄰列以各條實際的位置計算，因此不論壓縮多密，聚焦的條與上下各一條之間都留出 `HOVER_GAP`。推開時外側的條可以暫時蓋住貓牌區，離開後收回壓縮的排列，聚焦的條回到清單順序。`tests/combo/combo_stack_test.gd` 驗證排得下時維持原本列距、排不下時等比例壓縮並讓最後一條貼齊可用高度，以及單條清單不壓縮。
 
 ## 每列外觀
 
@@ -24,18 +30,18 @@
 
 清單使用一對一牌型延續關係維持列節點。相同牌型與起始方向先配對完整相同路徑，其餘優先配對共同格數較多的組，同數時按原清單順序及新清單順序決定。順子延長、縮短及組內交換後維持同牌型的組沿用原列並更新內容；對子變三條等種類變更則退場後成立新列。兩組合併時保留一列，其餘退場；一組拆分時保留一列，額外的組播放成立演出。各組由各自的路徑與方向識別，交叉位置的牌可依序參與兩組演出。
 
-新增列以自身中心從零放大，使用 Back Out 超越正常尺寸再收回，同步呈現伸縮、短促旋轉及衰減顫抖；冒出的同時展開槽位，下方列立即平滑推移，`INSERT_DISTURB_COUNT` 範圍內的已顯示列依列距接連疊加 DISTURB，完成後各列停在更新後的位置。失效列由上至下以短間隔接連略微放大、快速縮至零，全程維持原透明度；所有失效列退場後，保留列由上至下接連移向更新後的位置，以 Back Out 回彈並逐漸停穩。各列維持固定字級與原始比例，框形依文字寬度延展；清單按已顯示列緊密排列，新列於對應牌型最後一張卡片到達浮起最高點時顯示並展開槽位。
+新增列以自身中心從零放大，使用 Back Out 超越正常尺寸再收回，同步呈現伸縮、短促旋轉及衰減顫抖；冒出的同時展開槽位，下方列立即平滑推移，`INSERT_DISTURB_COUNT` 範圍內的已顯示列依列距接連疊加 DISTURB，完成後各列停在更新後的位置。失效列由上至下以短間隔接連略微放大、快速縮至零，全程維持原透明度；所有失效列退場後，保留列由上至下接連移向更新後的位置，以 Back Out 回彈並逐漸停穩。各列維持固定字級與原始比例，框形依文字寬度延展；清單按已顯示列緊密排列，排不下時依 [排列與壓縮](#排列與壓縮) 壓縮列距，新列於對應牌型最後一張卡片到達浮起最高點時顯示並展開槽位。
 
 結算時各列從原始分數開始，王牌貓先保留目標組並同步將其他列降到零。得分列依清單順序接續亮相，聚焦沿用 Hover 的放大、抖動與推開鄰列，場上對應的牌同時浮成扇形。逐組貓牌每次發動時，所有符合的列同時呈現各自的加成及分數放大縮回，以逐位滾動、進位與卡點呈現新的合計，清單順序維持結算前的排列。執行時分數與牌型名稱各有獨立 Label。所有列算完後依清單索引以短間隔接連放大，並於分數數字下層各發射一波發光粒子飛向中央分數場景入帳，來源合計持續保留。完成結算後，清單恢復當前盤面的原始分數，詳見 [結算分數演出](settlement.md)。
 
 ## 平時與 Hover 動態
 
-平時各列微幅上下波動，相鄰列錯開相位。Hover 任一列時全體凍結當下的波動偏移，該列立即放大並播放衰減的位移與旋轉抖動，同時將上方列向上、下方列向下擠開，留出 `HOVER_GAP` 間隙。所有讓位同時開始，`HOVER_DISTURB_COUNT` 範圍內的列額外疊加 DISTURB 位移、旋轉及接續節奏，停留時維持放大與間距。兩種條數設定皆以每側計算，預設上下各 3 條；設為 0 時保留排列位移。最近上下各一條使用完整強度，往外每層乘上 `DISTURB_FALLOFF`（預設 0.65），範圍外的列平滑移到目標位置。切換列時前一列縮回、新列播放回饋，全體波動相位持續凍結，上下空間平滑轉移；離開所有列後收回間距並從原相位繼續波動。出場、退場、推移與結算等主要演出控制動畫期間，說明持續可用，平時及 Hover 動態在演出結束後恢復。
+平時各列微幅上下波動，相鄰列錯開相位。Hover 任一列時全體凍結當下的波動偏移，該列移到清單最上方，立即放大並播放衰減的位移與旋轉抖動，同時將上方列向上、下方列向下擠開，與上下各一條之間留出 `HOVER_GAP` 間隙，清單壓縮時同樣如此。所有讓位同時開始，`HOVER_DISTURB_COUNT` 範圍內的列額外疊加 DISTURB 位移、旋轉及接續節奏，停留時維持放大與間距。兩種條數設定皆以每側計算，預設上下各 3 條；設為 0 時保留排列位移。最近上下各一條使用完整強度，往外每層乘上 `DISTURB_FALLOFF`（預設 0.65），範圍外的列平滑移到目標位置。切換列時前一列縮回、新列播放回饋，全體波動相位持續凍結，上下空間平滑轉移；離開所有列後收回間距並從原相位繼續波動。出場、退場、推移與結算等主要演出控制動畫期間，說明持續可用，平時及 Hover 動態在演出結束後恢復。
 
 ## 資料與設定
 
-每個 `combo_entry.gd` Resource 包含 `hand_name` 與 `score`，`score` 保留浮點精度，主要畫面四捨五入顯示整數；執行時另附 `cells`、`direction`、`kind` 與 `breakdown` 明細，撲滿條的 `kind` 為 `RELEASE_KIND`。清單項目由 `src/scripts/gameplay/combo_entries.gd` 依預覽建立。將同型別的 Resource 陣列指定給 `combo.entries` 可即時同步整份清單，供開局、換關與結算使用；盤面操作由排程呼叫 `combo.transition_to(entries)` 完成退場與遞補，再逐組呼叫 `combo.reveal(index)`。呼叫 `combo.add_result(hand_name, score)` 可新增一列，`combo.clear_results()` 可清空清單。修改既有 Resource 的名稱或分數會即時更新顯示，保持目前框形及偏移。
+每個 `combo_entry.gd` Resource 包含 `hand_name` 與 `score`，`score` 保留浮點精度，主要畫面四捨五入顯示整數；執行時另附 `cells`、`direction`、`kind`、`breakdown` 明細與本回合新成立的 `fresh`，撲滿條的 `kind` 為 `RELEASE_KIND`。清單項目由 `src/scripts/gameplay/combo_entries.gd` 依預覽建立。將同型別的 Resource 陣列指定給 `combo.entries` 可即時同步整份清單，供開局、換關與結算使用；盤面操作由排程呼叫 `combo.transition_to(entries)` 完成退場與遞補，再逐組呼叫 `combo.reveal(index)`。呼叫 `combo.add_result(hand_name, score)` 可新增一列，`combo.clear_results()` 可清空清單。修改既有 Resource 的名稱或分數會即時更新顯示，保持目前框形及偏移。
 
-顏色、字級、9-slice 邊界、文字留白、列距與偏移範圍集中於 `src/configs/combo/combo_config.gd`。出場、退場、擾動、插入推移、遞補、平時波動與 Hover 參數集中於 `src/configs/combo/combo_animation_config.gd`，主要演出由 `src/scripts/combo/combo_animator.gd` 執行，平時波動及 Hover 由 `src/scripts/combo/combo_idle_animator.gd` 執行。清單位置由 gameplay 中的 combo 場景實例設定。`tests/combo/combo_sequence_test.gd` 驗證既有外觀延續、新列避開兩側造型、偏移範圍、刪除與移位保留外觀，以及固定種子的重現性。
+顏色、新成立外框色與補間時間、字級、9-slice 邊界、文字留白、列距、與貓牌區的間距與偏移範圍集中於 `src/configs/combo/combo_config.gd`。出場、退場、擾動、插入推移、遞補、平時波動與 Hover 參數集中於 `src/configs/combo/combo_animation_config.gd`，主要演出由 `src/scripts/combo/combo_animator.gd` 執行，平時波動及 Hover 由 `src/scripts/combo/combo_idle_animator.gd` 執行。清單位置由 gameplay 中的 combo 場景實例設定。`tests/combo/combo_sequence_test.gd` 驗證既有外觀延續、新列避開兩側造型、偏移範圍、刪除與移位保留外觀，以及固定種子的重現性。
 
 `src/service/combo/group_transition.gd` 負責純資料配對，`tests/combo/group_transition_test.gd` 驗證延續、替換、合併、拆分、交叉方向、列移位及路徑順序。

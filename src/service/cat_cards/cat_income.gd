@@ -27,11 +27,7 @@ static func clear(ids: Array, forms: Dictionary, result: Dictionary, board: Dict
 	var scoring: Array = result.groups.filter(func(group: Dictionary): return group.scoring)
 	var top: int = hand_counts.values().max() if not hand_counts.is_empty() else 0
 	var favored: bool = scoring.any(func(group: Dictionary): return hand_counts.get(group.kind, 0) == top)
-	var uses := {}
-	for group in scoring:
-		for cell in group.cells:
-			uses[cell] = uses.get(cell, 0) + 1
-	var crossings: int = uses.values().filter(func(count: int): return count > 1).size()
+	var crossed := crossings(result.groups)
 	var mined := 0
 	for card in board.values():
 		mined += nuggets.get(card, 0) * mine_rate
@@ -43,14 +39,23 @@ static func clear(ids: Array, forms: Dictionary, result: Dictionary, board: Dict
 			incomes.append({"id": id, "amount": rules.regular})
 		if rules.has("checker") and _checkered(board):
 			incomes.append({"id": id, "amount": rules.checker})
-		if rules.has("weaver") and crossings >= rules.pair:
-			incomes.append({"id": id, "amount": crossings / rules.pair * rules.weaver})
+		if rules.has("weaver") and crossed >= rules.pair:
+			incomes.append({"id": id, "amount": crossed / rules.pair * rules.weaver})
 		if rules.has("punctual") and turns_left > 0:
 			incomes.append({"id": id, "amount": turns_left * rules.punctual})
 		if rules.has("mine_rate") and mined > 0 and not claimed:
 			incomes.append({"id": id, "amount": mined})
 			claimed = true
 	return incomes
+
+# 同時參與兩組得分牌型的交錯牌數，即編織貓計算的張數；groups 為結算或預覽的牌型，只計入得分的組。
+static func crossings(groups: Array) -> int:
+	var uses := {}
+	for group in groups:
+		if group.scoring:
+			for cell in group.cells:
+				uses[cell] = uses.get(cell, 0) + 1
+	return uses.values().filter(func(count: int): return count > 1).size()
 
 # 牌陣外接矩形的寬與高中較大的格數。
 static func _span(board: Dictionary) -> int:

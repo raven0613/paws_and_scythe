@@ -65,11 +65,14 @@ func _play_absorb() -> void:
 	await _animator.play_gain([{"card": _views[action.card], "amount": action.gain}])
 
 # 撤銷最近一次操作：出牌飛回還原後的手牌槽位，交換沿原弧線回程，挖牌沿原拋物線回到原格；
-# 同一次挖掉的多張牌由最後一張起，每隔 BATCH_DIG_STAGGER 依序飛回。
+# 同一次挖掉的多張牌由最後一張起，每隔 BATCH_DIG_STAGGER 依序飛回。退回金礦兌現的金錢時，金錢直接跳到退回後的金額。
 func undo() -> void:
 	var actions: Array = _game.last_operation()
+	var money: int = _game.money
 	if not _game.undo():
 		return
+	if _game.money != money:
+		_economy.show_money()
 	started.emit(false)
 	var motions: Array = []
 	for index in actions.size():

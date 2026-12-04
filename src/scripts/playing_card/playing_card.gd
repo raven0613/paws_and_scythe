@@ -31,7 +31,6 @@ var nugget := 0
 var box_state := ""
 var selected := false
 var mark_colors: Array = []
-var target_selected := false
 # 選牌模式中不能作用的牌變暗。
 var dimmed := false:
 	set(value):
@@ -108,9 +107,8 @@ func set_status(saving_value: float, nugget_value: int, box: int) -> void:
 	box_state = "" if box < 0 else (Config.BOX_READY_TEXT if box == 1 else Config.BOX_SPENT_TEXT)
 	refresh_marks(box == 0)
 
-func set_marks(colors: Array, target: bool = false) -> void:
+func set_marks(colors: Array) -> void:
 	mark_colors = colors
-	target_selected = target
 	_marks.queue_redraw()
 
 # 左鍵按下後未拖曳就放開才切換選取；拖曳開始後這次按壓不再選取。
@@ -138,11 +136,7 @@ func _draw_marks() -> void:
 		var color: Color = mark_colors[index]
 		color.a = Config.MARK_ALPHA
 		_marks.draw_rect(Rect2(Vector2.ZERO, size).grow(-Config.OUTLINE_WIDTH * index), color, false, Config.OUTLINE_WIDTH)
-	if target_selected:
-		var color := Config.SELECTION_COLOR
-		color.a = Config.HIGHLIGHT_ALPHA
-		_marks.draw_rect(Rect2(Vector2.ZERO, size), color)
-	elif selection_enabled and (has_focus() or Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())):
+	if selection_enabled and (has_focus() or Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())):
 		_marks.draw_rect(Rect2(Vector2.ZERO, size), Config.HOVER_COLOR)
 
 func group_visual() -> Node2D:

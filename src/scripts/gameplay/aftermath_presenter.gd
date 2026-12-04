@@ -37,7 +37,8 @@ func play() -> void:
 	await _play_growth()
 	await _play_gifts()
 
-# 年輪成長的牌彈跳並跳出加分，燒毀的電池永久刪除並讓金礦的金幣飛向金錢，傳送帶移動的牌飛到新的格子。
+# 年輪成長的牌彈跳並跳出加分，燒毀的電池永久刪除並讓金礦的金幣飛向金錢；接著傳送帶由上往下一批一批發動，
+# 同一批的傳送帶同時彈跳放大，上下的牌同時飛到新的格子並留在那一格，全部落定後換下一批。
 func _play_seals() -> void:
 	var aftermath: Dictionary = _game.aftermath
 	var motions: Array = [_animator.play_gain.bind(_gains(aftermath.growth))]
@@ -45,13 +46,20 @@ func _play_seals() -> void:
 		_views[card].refresh_marks()
 	for card in aftermath.burned:
 		_economy.collect_from(_views[card], aftermath.payouts.get(card, 0))
-		motions.append(_animator.play_delete.bind(_views[card]))
-	for move in aftermath.moves:
-		motions.append(_animator.play_place.bind(_views[move.card], _board.card_destination(move.to)))
+		motions.append(_animator.play_delete.bind(_views[card], true))
 	await _animator.play_together(motions)
 	for card in aftermath.burned:
 		_views[card].queue_free()
 		_views.erase(card)
+	for batch in aftermath.conveys:
+		var steps: Array = batch.conveyors.map(func(card: RefCounted): return _animator.play_pop.bind(_views[card]))
+		for move in batch.moves:
+			steps.append(_convey.bind(_views[move.card], move.to))
+		await _animator.play_together(steps)
+
+func _convey(view: Control, cell: Vector2i) -> void:
+	await _animator.play_move(view, _board.card_destination(cell))
+	_board.prepare_return(view, cell)
 
 # 結算時給錢的貓牌發動並跳出 +$N，標籤到位時金幣從貓牌飛向金錢。
 func _play_income() -> void:
@@ -64,13 +72,14 @@ func _play_income() -> void:
 		_economy.collect(_cats.get_card(entry.id).get_global_rect().get_center(), entry.amount)
 	await _wait(ActivationTiming.finish() - ActivationTiming.arrival())
 
-# 扣次數的貓牌發動並跳出剩下的命或耐久；次數用完時原牌彈起放大、旋轉縮小消失，變成它的 Copy Cat 發動並變回原樣，
-# 標籤收回後其餘貓牌滑到新位置。
+# 扣耐久的貓牌發動並跳出剩下的耐久，扣命數的貓牌只更新說明；次數用完時原牌彈起放大、旋轉縮小消失，
+# 變成它的 Copy Cat 發動並變回原樣，標籤收回後其餘貓牌滑到新位置。
 func _play_upkeep() -> void:
 	var upkeep: Dictionary = _game.cat_upkeep
-	if upkeep.charges.is_empty() and upkeep.expired.is_empty() and upkeep.reverted.is_empty():
+	var worn: Array = upkeep.charges.filter(func(entry: Dictionary): return Feedback.CHARGE_BADGES.has(Catalog.CARDS[entry.card].rules.charge_use))
+	if worn.is_empty() and upkeep.expired.is_empty() and upkeep.reverted.is_empty():
 		return
-	for entry in upkeep.charges:
+	for entry in worn:
 		var badge: String = Feedback.CHARGE_BADGES[Catalog.CARDS[entry.card].rules.charge_use] % entry.left
 		_cats.get_card(entry.id).begin_feedback(badge, BadgePalette.fills({"target": ""}))
 	for id in upkeep.reverted:

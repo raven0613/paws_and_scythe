@@ -2,6 +2,7 @@
 extends Control
 
 const Config = preload("res://src/configs/gameplay_bg/gameplay_bg_config.gd")
+const BoardConfig = preload("res://src/configs/board/board_config.gd")
 const Pattern = preload("res://src/service/gameplay_bg/background_pattern.gd")
 const Layout = preload("res://src/service/gameplay_bg/background_layout.gd")
 
@@ -13,7 +14,9 @@ var _textures: Array[Texture2D] = []
 var _phase := Vector2.ZERO
 
 
+# 背景位於盤面之下。
 func _ready() -> void:
+	z_index = BoardConfig.BOARD_LAYER - 1
 	resized.connect(queue_redraw)
 	rebuild()
 

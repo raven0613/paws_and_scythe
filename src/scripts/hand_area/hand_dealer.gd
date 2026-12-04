@@ -1,8 +1,10 @@
 extends Node
 
 # 逐張發牌：卡牌從牌庫圖示長大，再飛向已排好的位置，也就是手牌槽位或開局預放的格子。
+# 每張牌從牌庫出發時送出 card_emitted 與出發後抽牌堆剩下的張數，落定時送出 card_landed。
 signal completed
-signal card_emitted(remaining: int)
+signal card_emitted(card: Control, remaining: int)
+signal card_landed(card: Control)
 
 const Config = preload("res://src/configs/hand_area/deal_config.gd")
 const FlightConfig = preload("res://src/configs/playing_card/flight_animation_config.gd")
@@ -29,6 +31,7 @@ func play(events: Array, views: Dictionary, origin: Vector2) -> void:
 		card.position = local_origin
 		card.scale = Vector2.ONE * Config.INITIAL_SCALE
 		card.modulate.a = 0.0
+		card.z_as_relative = false
 		card.z_index = Config.FLIGHT_LAYER
 		var flight := Flight.new(card, Config.FLIGHT_DURATION, FlightConfig.DRAW_ENABLED, FlightConfig.LIGHT_LANDING)
 		_flights.append(flight)
@@ -39,6 +42,7 @@ func play(events: Array, views: Dictionary, origin: Vector2) -> void:
 		var travel := _timeline.tween_method(_fly.bind(card, local_origin, target, flight), 0.0, 1.0, Config.FLIGHT_DURATION)
 		travel.set_delay(delay + Config.GROW_DURATION)
 		flight.land(_timeline, delay + Config.GROW_DURATION + Config.FLIGHT_DURATION)
+		_timeline.tween_callback(card_landed.emit.bind(card)).set_delay(delay + Config.GROW_DURATION + Config.FLIGHT_DURATION)
 	_timeline.chain().tween_callback(_finish)
 
 func _fly(progress: float, card: Control, origin: Vector2, target: Vector2, flight: RefCounted) -> void:
@@ -49,7 +53,7 @@ func _fly(progress: float, card: Control, origin: Vector2, target: Vector2, flig
 
 func _emit_card(card: Control, remaining: int) -> void:
 	card.modulate.a = 1.0
-	card_emitted.emit(remaining)
+	card_emitted.emit(card, remaining)
 
 func _finish() -> void:
 	for index in _cards.size():
@@ -58,6 +62,7 @@ func _finish() -> void:
 		card.position = _targets[index]
 		card.scale = Vector2.ONE
 		card.modulate.a = 1.0
+		card.z_as_relative = true
 		card.z_index = 0
 	_cards.clear()
 	_targets.clear()

@@ -14,5 +14,6 @@ const LIFT_JITTER = 0.2
 # 最後一張到位後全組停留 HOLD_DURATION，再於 RETURN_DURATION 內補間回原本位置與角度；收回開始時銜接下一段。
 const HOLD_DURATION = 0.14
 const RETURN_DURATION = 0.22
-# 牌浮起到收回原位期間的圖層：第一組為 CARD_LAYER，之後每組加一，越晚亮相的組位於越上層。
-const CARD_LAYER = 15
+# 牌浮起到收回原位期間，卡面位於盤面內的 CARD_LAYER，越晚亮相的組移到同一層的最上方；整個盤面位於介面與結算圖層之下，
+# 見 board_config.gd 的 BOARD_LAYER，因此中央分數、倍率、粒子、暗角與扭曲都疊在牌之上。
+const CARD_LAYER = 5

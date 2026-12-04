@@ -1,6 +1,7 @@
 extends Node
 
-signal loadout_changed
+# 持有的貓牌或金錢改變時送出，讓貓牌區與貓牌說明依新的狀態刷新。
+signal holdings_changed
 signal busy_changed(busy: bool)
 signal next_level_requested
 
@@ -70,7 +71,7 @@ func _buy(slot: int) -> void:
 	set_busy(true)
 	_game.buy(slot)
 	pay(_shop.cat_slot(slot).good_rect().get_center(), Market.price(id))
-	loadout_changed.emit()
+	holdings_changed.emit()
 	var card: Control = _cats.get_card(id)
 	card.hide_for_arrival()
 	await _shop.play_buy(_shop.cat_slot(slot), card.get_global_rect())
@@ -84,6 +85,7 @@ func _reroll() -> void:
 		return
 	set_busy(true)
 	pay(_shop.reroll_center(), cost)
+	holdings_changed.emit()
 	await _shop.play_reroll(_game)
 	set_busy(false)
 
@@ -96,7 +98,7 @@ func _sell(id: String) -> void:
 	collect(_cats.get_card(id).get_global_rect().get_center(), Market.sell_price(id))
 	_game.sell(id)
 	await _cats.play_vanish(id)
-	loadout_changed.emit()
+	holdings_changed.emit()
 	_cats.slide_from(previous)
 	if shop_open:
 		_shop.refresh(_game)
@@ -114,7 +116,7 @@ func _leave_shop() -> void:
 
 # 金錢更新為付款後的金額，金幣從金錢飛進 target。
 func pay(target: Vector2, amount: int) -> void:
-	_show_money()
+	show_money()
 	_coins.launch(_money.money_target(), target, amount, _ignore_coin)
 
 # 金幣從 source 飛進金錢，每枚抵達讓金錢推進一段。
@@ -133,9 +135,10 @@ func collect_from(card: Control, amount: int) -> void:
 
 func _land(index: int, count: int, amount: int) -> void:
 	_incoming -= amount * (index + 1) / count - amount * index / count
-	_show_money()
+	show_money()
 
-func _show_money() -> void:
+# 金錢跳到實際金額扣除飛行中金幣的數字，例如撤銷去除時退回金礦兌現的金錢。
+func show_money() -> void:
 	_money.animate_money(_game.money - _incoming)
 
 func _ignore_coin(_index: int, _count: int) -> void:

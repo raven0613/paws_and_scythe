@@ -76,11 +76,12 @@ func release(card: Control) -> void:
 	for lift in _lifts.duplicate():
 		lift.release(card)
 
-# 演出期間清單沒有改變時，只把新的分數與明細交給進行中的清單。
+# 演出期間清單沒有改變時，只把新的分數、明細與是否新成立交給進行中的清單。
 func _keeps_list(entries: Array[Entry]) -> bool:
 	if not active or not Transition.unchanged(_target, entries):
 		return false
 	for index in entries.size():
+		_target[index].fresh = entries[index].fresh
 		_target[index].breakdown = entries[index].breakdown
 		_target[index].score = entries[index].score
 	return true

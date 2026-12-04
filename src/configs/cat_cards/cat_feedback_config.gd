@@ -10,19 +10,21 @@ const HOVER_TILT_FOLLOW = 14.0
 const HOVER_RELEASE_DURATION = 0.16
 const TARGET_NAMES = {"group": "牌型分數", "subtotal": "總分", "multiplier": "Combo 倍率", "total": "總分"}
 # 讀取累積計量的貓牌在說明最後列出目前的加成：加分與 Combo 倍率加成顯示 +N，倍率顯示 xN。
+# RUN_AMOUNT_MEASURES 為整局累積或依牌庫與金錢計算的計量，隨時列出；LEVEL_AMOUNT_MEASURES 為本關的計量，
+# 過關後到下一關開始前不列出。
 const CURRENT_AMOUNT_TEXT = "目前為 +%s"
 const CURRENT_MULTIPLIER_TEXT = "目前為 x%s"
-const CURRENT_AMOUNT_MEASURES = ["settlements", "discards_used", "discards_left",
-	"deletions", "copied_deletions", "missing_cards", "steady_digs", "razed_score", "copied_razed_score",
+const RUN_AMOUNT_MEASURES = ["deletions", "copied_deletions", "missing_cards", "razed_score", "copied_razed_score",
 	"clean_levels", "copied_clean_levels", "cleared_levels", "kinds_reached", "copied_kinds_reached",
-	"double_takes", "copied_double_takes", "treats_eaten", "copied_treats_eaten", "treat_kinds", "copied_treat_kinds",
-	"turns_after", "recorded_score", "savings"]
-# 有次數的貓牌依 charge_use 在說明最後列出 CHARGE_TEXTS，每次結算後扣次數時標籤顯示 CHARGE_BADGES；
+	"double_takes", "copied_double_takes", "treats_eaten", "copied_treats_eaten", "treat_kinds", "copied_treat_kinds", "savings"]
+const LEVEL_AMOUNT_MEASURES = ["settlements", "discards_used", "discards_left", "steady_digs", "turns_after", "recorded_score"]
+# 有次數的貓牌依 charge_use 在說明最後列出 CHARGE_TEXTS；結算後扣耐久時標籤顯示 CHARGE_BADGES，扣命數時只更新說明。
 # 次數用完而變回原樣的 Copy Cat 顯示 REVERT_BADGE。
 const CHARGE_TEXTS = {"settlement": "剩餘 %d 條命", "bag": "剩餘耐久 %d"}
-const CHARGE_BADGES = {"settlement": "剩 %d 命", "bag": "耐久 %d"}
+const CHARGE_BADGES = {"bag": "耐久 %d"}
 const REVERT_BADGE = "變回原樣"
 # 懸賞貓在說明最後列出本關的牌型，挖寶貓列出待兌現的錢袋；挖牌得到錢袋時標籤顯示 BAG_BADGE，貓牌給錢時顯示 INCOME_BADGE。
+# 本關的牌型、鍍金貓的材質、廚師貓目前最多的牌型與編織貓目前的交錯牌數 WEAVE_TEXT 屬於本關，過關後到下一關開始前不列出。
 const BOUNTY_TEXT = "本關：%s"
 const BAGS_TEXT = "待兌現錢袋 %d 個"
 const BAG_BADGE = "錢袋 +1"
@@ -30,6 +32,7 @@ const INCOME_BADGE = "+$%d"
 # 鍍金貓在說明最後列出本關的材質，廚師貓列出本關目前得分最多的牌型。
 const GILD_TEXT = "本關：%s"
 const FAVORITE_TEXT = "目前最多：%s"
+const WEAVE_TEXT = "目前 %d 張"
 # 每關開始時發動的貓牌依發動種類顯示 OPENING_BADGES；違建貓收費時顯示 FEE_BADGE，拆除時顯示 DEMOLISH_BADGE；
 # 過關時鍍金貓顯示 GILD_BADGE，廚師貓產生點心時顯示 TREAT_BADGE，直接吃掉時顯示 EATEN_BADGE。
 const OPENING_BADGES = {"placed": "印章牌 +1", "blocked": "被擋住了", "crafted": "材質牌 +1", "drawn": "先抽 %d 張"}

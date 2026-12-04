@@ -16,6 +16,8 @@ var _speed := 1.0
 func set_rows(rows: Array[Control]) -> void:
 	_rows = rows.duplicate()
 	_capture_offsets()
+	if _rows.has(_hovered):
+		_hovered.get_parent().move_child(_hovered, -1)
 
 func forget(row: Control) -> void:
 	_stop_tween(row)
@@ -85,18 +87,26 @@ func clear_focus() -> void:
 		row.spacing_visual().position = Vector2.ZERO
 		row.spacing_visual().rotation = 0.0
 	_hovered = null
+	_restore_order()
 
+# 聚焦的列移到清單最上方，蓋在壓縮後重疊的列上並以整條接收滑鼠；收回時回到清單順序。
 func _set_focus(row: Control) -> void:
 	if row == _hovered:
 		return
 	if _hovered != null:
 		_release(_hovered)
 	_hovered = row
+	_restore_order()
 	if row != null:
+		row.get_parent().move_child(row, -1)
 		_enter(row)
 		_open_gap(row)
 	else:
 		_close_gap()
+
+func _restore_order() -> void:
+	for index in _rows.size():
+		_rows[index].get_parent().move_child(_rows[index], index)
 
 func _open_gap(selected: Control) -> void:
 	if _spacing_tween:

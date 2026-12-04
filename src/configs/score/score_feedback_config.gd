@@ -34,7 +34,8 @@ const PARTICLE_COLOR = Color("b5eaff")
 const PARTICLE_CORE_COLOR = Color("f5fcff")
 const PARTICLE_WAIT_ALPHA = 0.45
 const PARTICLE_GLOW_ALPHA = 0.07
-# 結算圖層由下往上：Combo 條標題與關卡分數等周邊標籤、衝擊波與熱浪的背景扭曲、銀河暗角、飛行粒子與高分入帳中的左上進度條、中央分數與右側倍率。
+# 結算圖層由下往上：Combo 條與關卡分數等周邊標籤、衝擊波與熱浪的背景扭曲、銀河暗角、飛行粒子與高分入帳中的左上進度條、中央分數與右側倍率。
+# Combo 條整條位於 LABEL_LAYER，因此蓋在貓牌區之上，重疊的條依清單順序後面的蓋在前面的上方。
 const LABEL_LAYER = 11
 const DISTORTION_LAYER = 12
 const VIGNETTE_LAYER = 13

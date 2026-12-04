@@ -14,6 +14,7 @@ const Camera = preload("res://src/scripts/board/board_camera.gd")
 const ViewArea = preload("res://src/scripts/board/board_view_area.gd")
 const HoverAnimator = preload("res://src/scripts/board/board_hover_animator.gd")
 const Selection = preload("res://src/scripts/board/board_selection.gd")
+const DropGlow = preload("res://src/scripts/board/board_drop_glow.gd")
 var _cards: Dictionary = {}
 var _placements: Dictionary = {}
 var _input_enabled := false
@@ -25,17 +26,21 @@ var _home: Dictionary = {}
 var _view_area: RefCounted
 var _hover: Node
 var _selection: Node
+var _glow: Node
+# 幽靈在被壓住與浮上之間移動的補間，以牌為 key。
+var _shifts: Dictionary = {}
 var _drop_target: Variant = null
 # 待放格的範圍：0 為上下左右相鄰的空格，選取或拖曳空降牌時改為場上的牌外圍幾圈。
 var _rings := 0
 # 起始格是否開放：空盤面，或新一關場上只有錨牌、還沒放下本關的牌時。
 var _start := false
-# 選取或拖曳的牌可以疊放上去的幽靈所在格，以待放格顯示在幽靈上方。
+# 選取或拖曳的牌可以疊放上去的幽靈所在格：幽靈本身呼吸代替待放格，點選或拖曳到幽靈上即疊放。
 var _coverable: Array[Vector2i] = []
 # 拖曳描圖紙時可以描圖的場上牌所在格，牌本身作為落點。
 var _traceable: Array[Vector2i] = []
 
 func _ready() -> void:
+	z_index = Config.BOARD_LAYER
 	_camera = Camera.new()
 	add_child(_camera)
 	_camera.setup(self, $content)
@@ -45,6 +50,8 @@ func _ready() -> void:
 		add_child(_hover)
 		_selection = Selection.new()
 		add_child(_selection)
+		_glow = DropGlow.new()
+		add_child(_glow)
 	_refresh_placements()
 
 func get_occupied_cells() -> Array[Vector2i]:
@@ -69,22 +76,44 @@ func set_start(open: bool) -> void:
 		_refresh_placements()
 
 func set_coverable(cells: Array[Vector2i]) -> void:
-	if cells != _coverable:
-		_coverable = cells
-		_refresh_placements()
+	_coverable = cells
+	_sync_covers()
+
+# view 是可以疊放的幽靈時回傳所在格，其餘為 null。
+func cover_cell(view: Control) -> Variant:
+	var cell: Variant = _cards.find_key(view)
+	return cell if cell != null and _coverable.has(cell) else null
+
+func _sync_covers() -> void:
+	_glow.set_breathing(_coverable.filter(func(cell: Vector2i): return _cards.has(cell)).map(func(cell: Vector2i): return _cards[cell]))
 
 func set_traceable(cells: Array[Vector2i]) -> void:
 	_traceable = cells
 
-# 被壓住的幽靈放在牌下方的圖層，依 BURIED_OFFSET 錯開露出一角，不接受點選。
+# 被壓住的幽靈放在牌下方的圖層，依 BURIED_OFFSET 錯開露出一角，不接受點選；剛被壓住的幽靈從格子中央移過去。
 func show_buried(views: Dictionary) -> void:
 	for cell in views:
 		var card: Control = views[cell]
-		if card.get_parent() != $content/buried:
+		var target := Layout.cell_position(cell) + Config.BURIED_OFFSET
+		if card.get_parent() == $content/cards:
 			card.reparent($content/buried, false)
+			_shift(card, target)
+		elif card.get_parent() != $content/buried:
+			card.reparent($content/buried, false)
+			card.position = target
+		elif not _shifts.has(card):
+			card.position = target
 		card.selected = false
-		card.position = Layout.cell_position(cell) + Config.BURIED_OFFSET
 		card.visible = true
+
+# 幽靈從目前位置以 Back Out 移到 target。
+func _shift(card: Control, target: Vector2) -> void:
+	if _shifts.has(card):
+		_shifts[card].kill()
+	var tween := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "position", target, Config.BURIED_SHIFT_DURATION)
+	tween.finished.connect(func(): _shifts.erase(card))
+	_shifts[card] = tween
 
 func card_destination(cell: Vector2i) -> Transform2D:
 	return $content/cards.get_global_transform_with_canvas() * Transform2D(0.0, Layout.cell_position(cell))
@@ -100,11 +129,17 @@ func show_cards(cards: Dictionary) -> void:
 	_cards = cards
 	for cell in _cards:
 		var card: Control = _cards[cell]
-		if card.get_parent() != $content/cards:
+		if card.get_parent() == $content/buried:
 			card.reparent($content/cards, false)
+			_shift(card, Layout.cell_position(cell))
+		elif card.get_parent() != $content/cards:
+			card.reparent($content/cards, false)
+			card.position = Layout.cell_position(cell)
+		elif not _shifts.has(card):
+			card.position = Layout.cell_position(cell)
 		card.selected = false
-		card.position = Layout.cell_position(cell)
 		card.visible = true
+	_sync_covers()
 	var current_cells := get_occupied_cells()
 	previous_cells.sort()
 	current_cells.sort()
@@ -114,9 +149,6 @@ func show_cards(cards: Dictionary) -> void:
 # 場上的牌依點選順序的選取，與手牌的選取各自獨立。
 func get_selected_cards() -> Array:
 	return _selection.cards()
-
-func is_selected(view: Control) -> bool:
-	return _selection.has(view)
 
 func select_card(view: Control) -> void:
 	_selection.toggle(view)
@@ -191,7 +223,8 @@ func has_active_placement_at(point: Vector2) -> bool:
 			return true
 	return false
 
-# 拖曳放牌的落點：point 位於可見背景時，取中心距離在 reach 倍格子對角線以內且最近的合法待放格或可以描圖的場上牌。
+# 拖曳放牌的落點：point 位於可見背景時，取中心距離在 reach 倍格子對角線以內且最近的合法待放格、可以疊放的幽靈
+# 或可以描圖的場上牌。
 func drop_cell(point: Vector2, reach: float) -> Variant:
 	if not allows_camera_at(point):
 		return null
@@ -199,7 +232,7 @@ func drop_cell(point: Vector2, reach: float) -> Variant:
 	for cell in _placements:
 		if not _placements[cell].disabled:
 			targets[cell] = _placements[cell]
-	for cell in _traceable:
+	for cell in _coverable + _traceable:
 		targets[cell] = _cards[cell]
 	var result: Variant = null
 	var nearest := INF
@@ -218,7 +251,7 @@ func drop_center(cell: Vector2i) -> Vector2:
 static func _center(target: Control) -> Vector2:
 	return target.get_global_transform_with_canvas() * (target.size / 2)
 
-# 拖曳中鎖定的待放格放大並亮起，鎖定可以描圖的牌時牌面亮起；cell 為 null 時解除。
+# 拖曳中鎖定的待放格放大並亮起，鎖定可以疊放的幽靈或可以描圖的牌時，牌面停止呼吸並提高亮度；cell 為 null 時解除。
 func set_drop_target(cell: Variant) -> void:
 	if _drop_target != null:
 		_mark_drop_target(_drop_target, false)
@@ -229,9 +262,8 @@ func set_drop_target(cell: Variant) -> void:
 func _mark_drop_target(cell: Vector2i, marked: bool) -> void:
 	if _placements.has(cell):
 		_placements[cell].set_drop_target(marked)
-	elif _cards.has(cell):
-		var card: Control = _cards[cell]
-		card.set_marks(card.mark_colors, marked)
+	else:
+		_glow.lock(_cards[cell] if marked else null)
 
 func tap_at(point: Vector2) -> void:
 	for card in _cards.values():
@@ -247,7 +279,6 @@ func tap_at(point: Vector2) -> void:
 
 func _refresh_placements() -> void:
 	var cells := Rules.get_placements(get_occupied_cells(), _rings, _start)
-	cells.append_array(_coverable)
 	for cell in _placements.keys():
 		if not cells.has(cell):
 			_placements[cell].retire()
