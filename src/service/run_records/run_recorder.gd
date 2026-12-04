@@ -53,7 +53,7 @@ func _commit() -> void:
 			"engine_version": Engine.get_version_info().string,
 			"game_version": ProjectSettings.get_setting("application/config/version", "unversioned"),
 			"rules_hash": JSON.stringify(config, "", true).sha256_text(), "rules": config,
-			"seeds": {"deck": str(_game.deck.rng.seed), "shop": str(_game.shop.rng.seed)}}
+			"seeds": {"deck": str(_game.deck.rng.seed), "shop": str(_game.shop.rng.seed), "cats": str(_game.cats.rng.seed)}}
 		for id in _game.cats.ids:
 			_acquire(id)
 	if kind in ["start", "advance"]:
@@ -83,7 +83,7 @@ func _commit() -> void:
 	_pending.id = _data.events.size() + 1
 	_pending.elapsed_ms = Time.get_ticks_msec() - _started_ms
 	# 轉換牌的使用記錄目標卡牌，作用後的補抽與開局、棄牌、結算一起保存。
-	if kind in ["start", "advance", "discard", "settle"] or (kind == "use_item" and _pending.detail.has("target")):
+	if kind in ["start", "advance", "discard", "settle"] or (kind == "use_item" and _pending.detail.has("targets")):
 		_pending.detail.draws = Snapshot.json_value(_game.last_draw)
 	if kind in ["place", "swap", "dig"]:
 		_undo_stack.append(_pending.id)

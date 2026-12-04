@@ -19,7 +19,7 @@ static func roll(rng: RandomNumberGenerator, count: int) -> Array:
 		offers.append(_pick(rng, offers))
 	return offers
 
-# 品項依權重抽出；屬於材質或印章的轉換牌合成一項，權重為 FAMILY_WEIGHTS，抽中後再決定種類。同次商店的品項各異。
+# 品項依權重抽出；屬於材質、印章或花色的轉換牌合成一項，權重為 FAMILY_WEIGHTS，抽中後再決定種類。同次商店的品項各異。
 static func _pick(rng: RandomNumberGenerator, shown: Array) -> Dictionary:
 	var kind := Weighted.pick(rng, Config.ITEM_WEIGHTS)
 	var definitions := Items.definitions(kind)
@@ -34,5 +34,12 @@ static func _pick(rng: RandomNumberGenerator, shown: Array) -> Dictionary:
 	if weights.is_empty():
 		return {}
 	var picked := Weighted.pick(rng, weights)
-	var id := Marks.pick(rng, picked, shown_ids) if Converts.FAMILY_WEIGHTS.has(picked) else picked
+	var id := _member(rng, picked, definitions, shown_ids) if Converts.FAMILY_WEIGHTS.has(picked) else picked
 	return {} if id.is_empty() else {"kind": kind, "id": id}
+
+# 材質與印章依各自的抽選規則決定種類，其餘合成一項的轉換牌從還沒上架的品項中等機率選出；沒有可選的品項時回傳空字串。
+static func _member(rng: RandomNumberGenerator, family: String, definitions: Dictionary, shown_ids: Array) -> String:
+	if Marks.FAMILIES.has(family):
+		return Marks.pick(rng, family, shown_ids)
+	var members: Array = definitions.keys().filter(func(id: String): return definitions[id].get("family", "") == family and not shown_ids.has(id))
+	return "" if members.is_empty() else members[rng.randi_range(0, members.size() - 1)]

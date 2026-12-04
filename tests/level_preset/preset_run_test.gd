@@ -22,7 +22,7 @@ func _test_level_start() -> void:
 		var game = Run.new()
 		game.start(Rules.TEST_SEED + sample)
 		var cells: Array = game.layouts[0].cells
-		_check(game.presets == cells and game.board.size() == cells.size(), "Presets fill the level's shape")
+		_check(game.presets.map(func(card): return game.board.find_key(card)) == cells and game.board.size() == cells.size(), "Presets fill the level's shape")
 		_check(game.hand.size() == Rules.HAND_LIMIT and game.played.is_empty(), "The hand fills and presets are not played")
 		_check(game.deck.draw_pile.size() + game.hand.size() + game.board.size() == game.deck.cards.size(), "Presets come out of the draw pile")
 		_check(str(game.last_draw.slice(0, cells.size()).map(func(entry): return entry.get("cell"))) == str(cells), "Presets deal first onto their cells")
@@ -60,7 +60,7 @@ func _test_schedule() -> void:
 	var next: Dictionary = game.layouts[1]
 	_clear(game)
 	_check(game.advance() and game.layouts[0] == next and game.layouts.size() == ShapeCatalog.LOOKAHEAD + 1, "Advancing keeps the schedule two levels ahead")
-	_check(game.presets == next.cells, "The scheduled shape becomes the presets")
+	_check(game.presets.map(func(card): return game.board.find_key(card)) == next.cells, "The scheduled shape becomes the presets")
 	game.level = Rules.LEVEL_TARGETS.size() - 2
 	game.layouts.resize(ShapeCatalog.LOOKAHEAD + 1)
 	_clear(game)
@@ -78,7 +78,7 @@ func _test_anchors() -> void:
 	game.hand.erase(anchor)
 	_clear(game)
 	game.advance()
-	_check(game.board[cell] == anchor and not game.presets.has(cell), "An anchor keeps its cell")
+	_check(game.board[cell] == anchor and not game.presets.has(anchor), "An anchor keeps its cell")
 	_check(game.presets.size() == game.layouts[0].cells.size() - 1, "The other cells still get presets")
 
 func _clear(game: RefCounted) -> void:

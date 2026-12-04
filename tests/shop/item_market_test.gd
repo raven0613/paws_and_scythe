@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_offers()
 	_test_distribution()
 	_test_families()
+	_test_suits()
 	print("Item market tests: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -114,6 +115,20 @@ func _test_families() -> void:
 		_check(absf(seals.get(Converts.seal_id(seal), 0) / float(SAMPLES) - share) < TOLERANCE, "Seals follow their rarity: %s" % seal)
 	var shown := Converts.material_id(Materials.MATERIALS.keys()[0])
 	_check(range(Rules.TEST_SAMPLES).all(func(_i): return Marks.pick(rng, "material", [shown]) != shown), "Shown materials are excluded")
+
+# 抽中花色時四種花色等機率。
+func _test_suits() -> void:
+	var rng := _rng()
+	var counts := {}
+	var total := 0
+	for sample in SAMPLES * 4:
+		var item: Dictionary = Market.roll(rng, 1)[0]
+		if not item.is_empty() and Items.definition(item).get("family", "") == "suit":
+			counts[item.id] = counts.get(item.id, 0) + 1
+			total += 1
+	for suit in Rules.SUIT_NAMES.size():
+		var share: float = counts.get(Converts.suit_id(suit), 0) / float(total)
+		_check(absf(share - 1.0 / Rules.SUIT_NAMES.size()) < TOLERANCE * 2, "Suits share their family evenly: %d" % suit)
 
 func _share(weights: Dictionary, key: String) -> float:
 	var total := 0

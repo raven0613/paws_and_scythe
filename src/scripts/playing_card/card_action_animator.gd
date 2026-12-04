@@ -180,6 +180,29 @@ class Together extends RefCounted:
 func play_pop(card: Control) -> void:
 	await PopBurst.play(self, card, Config.STAMP_POP_SCALE, Config.STAMP_POP).finished
 
+# 被擋住：牌面呼吸閃紅，同時左右微震並逐漸收小，結束後回到原位與原色。
+func play_blocked(card: Control) -> void:
+	var origin := card.position
+	var timeline := create_tween()
+	timeline.tween_method(_blocked_progress.bind(card, origin), 0.0, 1.0, Config.BLOCKED_DURATION)
+	await timeline.finished
+	card.position = origin
+	card.group_visual().modulate = Color.WHITE
+
+func _blocked_progress(progress: float, card: Control, origin: Vector2) -> void:
+	card.group_visual().modulate = Color.WHITE.lerp(Config.BLOCKED_COLOR, pow(sin(progress * PI * Config.BLOCKED_PULSES), 2))
+	card.position.x = origin.x + sin(progress * TAU * Config.BLOCKED_SHAKES) * Config.BLOCKED_SHAKE * (1.0 - progress)
+
+# 翻面換上新的牌面：以 Sine In 在 FLIP_DURATION 內收窄到側面，呼叫 turned 換面，再以 Back Out 翻回並彈跳抖動一次。
+func play_flip(card: Control, turned: Callable) -> void:
+	taking.emit(card)
+	var timeline := create_tween()
+	timeline.tween_property(card, "scale:x", 0.0, Config.FLIP_DURATION).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	timeline.tween_callback(turned)
+	timeline.tween_property(card, "scale:x", 1.0, Config.FLIP_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await timeline.finished
+	await play_pop(card)
+
 # 永久加分：牌彈跳一次，上方同時跳出淡綠色的 +N；entries 每項為牌 card 與分數 amount。
 func play_gain(entries: Array) -> void:
 	if entries.is_empty():

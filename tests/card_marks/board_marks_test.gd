@@ -39,7 +39,7 @@ func _test_box_capacity() -> void:
 		game.board[Vector2i(i, 0)] = game.deck.draw_pile.pop_back()
 	var box: Card = game.hand[0]
 	box.material = "box"
-	_check(game.is_board_full() and not game.has_room(game.hand[1]), "A full board refuses counted cards")
+	_check(game.is_board_full() and not game.fits(game.hand[1], Vector2i(Rules.BOARD_LIMIT, 0)), "A full board refuses counted cards")
 	_check(game.place(box, Vector2i(Rules.BOARD_LIMIT, 0)), "A box fits on a full board")
 	_check(game.board_count() == Rules.BOARD_LIMIT and game.board.size() == Rules.BOARD_LIMIT + 1, "Boxes stay out of the board count")
 

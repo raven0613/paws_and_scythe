@@ -1,10 +1,10 @@
 extends RefCounted
 
-# 開局半成品的形狀：依權重抽出、隨機旋轉或鏡像、對準起始格，並找出形狀上的線。
+# 開局半成品的形狀：依權重抽出、隨機左右或上下翻轉、對準起始格，並找出形狀上的線。
 const Catalog = preload("res://src/configs/level_preset/preset_shape_catalog.gd")
 const BoardConfig = preload("res://src/configs/board/board_config.gd")
 const Weighted = preload("res://src/service/shop/weighted_pick.gd")
-const ORIENTATIONS = 8
+const ORIENTATIONS = 4
 
 # 回傳 {"shape": 形狀 ID, "cells": 對準起始格後的格子}。
 static func roll(rng: RandomNumberGenerator) -> Dictionary:
@@ -14,14 +14,11 @@ static func roll(rng: RandomNumberGenerator) -> Dictionary:
 	var id := Weighted.pick(rng, weights)
 	return {"shape": id, "cells": center(orient(Catalog.SHAPES[id].cells, rng.randi_range(0, ORIENTATIONS - 1)))}
 
-# turn 的 0～3 為順時針轉幾個直角，4～7 先左右鏡像再轉。
+# 形狀以橫向定義，只做翻轉，寬度維持大於或等於高度：turn 的第一個位元左右翻轉，第二個位元上下翻轉，兩者都翻等於轉半圈。
 static func orient(cells: Array, turn: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for cell: Vector2i in cells:
-		var point := Vector2i(-cell.x, cell.y) if turn >= ORIENTATIONS / 2 else cell
-		for i in turn % (ORIENTATIONS / 2):
-			point = Vector2i(-point.y, point.x)
-		result.append(point)
+		result.append(Vector2i(-cell.x if turn & 1 else cell.x, -cell.y if turn & 2 else cell.y))
 	return result
 
 # 外框中心對準起始格，中心落在兩格之間時取左上那一格。

@@ -64,15 +64,22 @@ func _play_absorb() -> void:
 	await _animator.play_blast(action.absorbed.map(func(entry: Dictionary): return _views[entry.card]))
 	await _animator.play_gain([{"card": _views[action.card], "amount": action.gain}])
 
-# 撤銷最近一次放牌、交換、挖牌或描圖：出牌飛回還原後的手牌槽位，交換沿原弧線回程，挖牌沿原拋物線回到原格。
+# 撤銷最近一次操作：出牌飛回還原後的手牌槽位，交換沿原弧線回程，挖牌沿原拋物線回到原格；
+# 同一次挖掉的多張牌由最後一張起，每隔 BATCH_DIG_STAGGER 依序飛回。
 func undo() -> void:
-	if _game.history.is_empty():
-		return
-	var action: Dictionary = _game.history.back()
+	var actions: Array = _game.last_operation()
 	if not _game.undo():
 		return
-	_hand.clear_selection()
 	started.emit(false)
+	var motions: Array = []
+	for index in actions.size():
+		motions.append(_revert.bind(actions[index], ActionConfig.BATCH_DIG_STAGGER * index))
+	await _animator.play_together(motions)
+	finished.emit()
+
+func _revert(action: Dictionary, delay: float) -> void:
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
 	match action.kind:
 		"place":
 			var index: int = _game.hand.find(action.card)
@@ -95,4 +102,3 @@ func undo() -> void:
 				await _animator.play_undo_dig(card)
 		"trace":
 			_views[action.card].set_card(action.card)
-	finished.emit()

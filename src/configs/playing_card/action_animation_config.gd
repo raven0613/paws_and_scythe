@@ -29,6 +29,8 @@ const DIG_APEX_TIME = 0.16
 const DIG_SIDE_WIDTH = 1.0
 const DIG_TILT = 0.24
 const DIG_EXIT_MARGIN = 4.0
+# 一次挖掉多張牌時依選取順序每隔 BATCH_DIG_STAGGER 彈出一張，撤銷時由最後一張起以同樣間隔飛回。
+const BATCH_DIG_STAGGER = 0.07
 const DISCARD_DURATION = 0.32
 const DISCARD_INTERVAL = 0.045
 const DISCARD_TILT = -0.35
@@ -43,3 +45,13 @@ const DELETE_SPIN = 2.4
 # 蓋上材質或印章的牌放大到 STAMP_POP_SCALE 再回彈並抖動。
 const STAMP_POP_SCALE = 1.2
 const STAMP_POP = {"rise": 0.1, "settle": 0.4, "shake": 0.32, "tilt": 0.12, "cycles": 4.0, "decay": 1.6}
+# 擋住門神貓的牌在 BLOCKED_DURATION 內以 BLOCKED_COLOR 呼吸閃紅 BLOCKED_PULSES 次，同時左右微震 BLOCKED_SHAKES 次、
+# 幅度 BLOCKED_SHAKE 像素並逐漸收小。
+const BLOCKED_COLOR = Color("ff6b6b")
+const BLOCKED_DURATION = 0.9
+const BLOCKED_PULSES = 2.0
+const BLOCKED_SHAKES = 5.0
+const BLOCKED_SHAKE = 4.0
+# 換花色與點數的牌翻面：收窄與翻回各 FLIP_DURATION，翻回後接 STAMP_POP 的彈跳；多張依點選順序每隔 FLIP_STAGGER 翻面。
+const FLIP_DURATION = 0.09
+const FLIP_STAGGER = 0.08

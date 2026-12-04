@@ -43,8 +43,9 @@ func _init() -> void:
 	print("Cat run integration: %d failures" % failures)
 	quit(1 if failures else 0)
 
+# 持有的貓牌與順序跨關保留；有次數的貓牌會在次數用完時消失，由 score_test.gd 與 operations_test.gd 驗證。
 func _test_loadout_across_levels() -> void:
-	var available: Array = Catalog.CARDS.keys()
+	var available: Array = Catalog.CARDS.keys().filter(func(id: String): return not Catalog.CARDS[id].get("rules", {}).has("charges"))
 	for start in available.size():
 		var selected: Array = []
 		for offset in Catalog.MAX_EQUIPPED:

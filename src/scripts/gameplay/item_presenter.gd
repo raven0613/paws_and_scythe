@@ -1,16 +1,19 @@
 extends Node
 
 # 串接商店、抽卡機與轉換牌區的道具購買、使用與賣出；忙碌鎖定與金錢演出由 economy_presenter 提供。
-# 有作用對象的轉換牌按下使用後交給 gameplay 進入選牌模式。
+# 有作用對象的轉換牌按下使用後交給 gameplay，作用在選好的牌上或進入選牌模式；按下即生效的道具開始生效前送出 instant_use_started。
 signal items_changed
 signal hands_upgraded
 signal target_requested(index: int)
+signal instant_use_started
 
 const ItemMarket = preload("res://src/service/shop/item_market.gd")
 const Items = preload("res://src/service/items/item_catalog.gd")
 const Converts = preload("res://src/configs/convert_cards/convert_catalog.gd")
 const ShopRules = preload("res://src/configs/shop/shop_config.gd")
 
+# 由 gameplay 提供，回傳目前選取的手牌與場上的牌。
+var picked: Callable
 var _game: RefCounted
 var _economy: Node
 var _shop: Control
@@ -29,13 +32,17 @@ func setup(game: RefCounted, economy: Node, shop: Control, area: Control) -> voi
 	_area.use_entry = _use_entry
 
 # 按下即生效的道具在操作階段與商店期間可用；轉換牌只在操作階段可用，牌庫達下限時停用刪牌的轉換牌並顯示原因。
+# 有選取時，選取要符合這張轉換牌才能按；沒有選取時按下進入選牌模式。
 func _use_entry(index: int) -> Dictionary:
 	var item: Dictionary = _game.items[index]
 	if Items.target(item).is_empty():
 		return {"disabled": not _game.can_use_item(index)}
 	if _game.blocked_by_floor(item):
 		return {"disabled": true, "text": Converts.FLOOR_TEXT, "warning": true}
-	return {"disabled": not _game.can_target_item(index)}
+	var cards: Array = picked.call()
+	if cards.is_empty():
+		return {"disabled": not _game.can_target_item(index)}
+	return {"disabled": not _game.can_apply_item_to(index, cards)}
 
 # 付款金幣飛進商品格，同時道具飛向轉換牌區的新位置，落地後彈出。
 func _buy(slot: int) -> void:
@@ -83,6 +90,7 @@ func _use(index: int) -> void:
 		return
 	if not _game.can_use_item(index):
 		return
+	instant_use_started.emit()
 	_economy.set_busy(true)
 	_game.use_item(index)
 	await _area.get_view(index).play_eat()

@@ -5,6 +5,8 @@ signal drag_requested(card: Control, pointer: Vector2)
 signal clicked(id: String)
 
 const Catalog = preload("res://src/configs/cat_cards/cat_catalog.gd")
+const Rules = preload("res://src/configs/gameplay/game_rules.gd")
+const Materials = preload("res://src/configs/card_marks/material_catalog.gd")
 const Config = preload("res://src/configs/cat_cards/cat_feedback_config.gd")
 const Activation = preload("res://src/configs/cat_cards/cat_activation_config.gd")
 const Numbers = preload("res://src/configs/gameplay/gameplay_ui_config.gd")
@@ -78,9 +80,26 @@ func configure(id: String, state: Dictionary, potency := 1.0, upcoming := {}) ->
 		var amount := Effects.amount(definition, state, -1, potency)
 		var current: String = Config.CURRENT_AMOUNT_TEXT if definition.op == "add" else Config.CURRENT_MULTIPLIER_TEXT
 		description_text += "\n" + current % Numbers.precise(amount)
+	description_text += _status_lines(definition.get("rules", {}), state)
 	if not upcoming.is_empty():
 		var form: String = Config.NO_FORM_TEXT if upcoming.form.is_empty() else Catalog.CARDS[upcoming.form].name
 		description_text += "\n" + (Config.SAME_FORM_TEXT if upcoming.same else Config.NEXT_FORM_TEXT) % form
+
+# 依本局狀態列出的說明：剩下的次數，還沒取得的貓牌例如商店的貨架顯示滿額；懸賞貓本關的牌型；挖寶貓待兌現的錢袋；
+# 鍍金貓本關的材質；廚師貓本關目前得分最多的牌型。
+func _status_lines(rules: Dictionary, state: Dictionary) -> String:
+	var lines := ""
+	if rules.has("charges"):
+		lines += "\n" + Config.CHARGE_TEXTS[rules.charge_use] % state.get("charges", {}).get(form_id, rules.charges)
+	if rules.has("bounty") and state.has("bounty_kind"):
+		lines += "\n" + Config.BOUNTY_TEXT % Rules.HAND_NAMES[state.bounty_kind]
+	if rules.has("bag_min"):
+		lines += "\n" + Config.BAGS_TEXT % state.get("bags", 0)
+	if rules.has("gild") and state.has("gild_material"):
+		lines += "\n" + Config.GILD_TEXT % Materials.MATERIALS[state.gild_material].name
+	if rules.has("cook") and not state.get("favorite_kind", "").is_empty():
+		lines += "\n" + Config.FAVORITE_TEXT % Rules.HAND_NAMES[state.favorite_kind]
+	return lines
 
 static func _potency_tag(potency: float) -> String:
 	if potency == 1.0:

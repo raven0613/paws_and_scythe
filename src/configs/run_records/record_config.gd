@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCHEMA_VERSION = 12
+const SCHEMA_VERSION = 14
 const INLINE_JSON_WIDTH = 135
 # 自動保存只保留目前這一場，新的一場第一次保存時取代上一場。
 const DIRECTORY = "user://run_records"

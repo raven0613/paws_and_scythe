@@ -1,0 +1,51 @@
+extends RefCounted
+
+# combo類貓牌：提高 Combo 倍率。欄位定義見 cat_catalog.gd。
+const CARDS = {
+	"combo": {
+		"name": "連擊貓",
+		"rarity": "R",
+		"stage": "settlement",
+		"target": "multiplier",
+		"op": "add",
+		"value": 2.0,
+		"condition": "always",
+		"measure": "one",
+		"text": "Combo 倍率 +{value}。",
+	},
+	"chain": {
+		"name": "連環貓",
+		"rarity": "R",
+		"stage": "settlement",
+		"target": "multiplier",
+		"op": "add",
+		"value": 0.5,
+		"condition": "has_groups",
+		"measure": "extra_combos",
+		"text": "第二組起，每組 Combo 提供的倍率額外 +{value}。",
+	},
+	"snowball": {
+		"name": "雪球貓",
+		"rarity": "SR",
+		"stage": "settlement",
+		"target": "multiplier",
+		"op": "add",
+		"value": 1.0,
+		"condition": "has_groups",
+		"measure": "combos",
+		"text": "每有一組 Combo，Combo 倍率 +{value}。",
+	},
+	"hot_blood": {
+		"name": "熱血貓",
+		"rarity": "R",
+		"stage": "settlement",
+		"target": "multiplier",
+		"op": "add",
+		"value": 5.0,
+		"fade": 0.5,
+		"floor": 0.0,
+		"condition": "always",
+		"measure": "cleared_levels",
+		"text": "Combo 倍率 +{value}；取得後每過一關，此加成 -{fade}，最低 +{floor}。",
+	},
+}

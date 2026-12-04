@@ -149,13 +149,13 @@ func _test_magnet() -> void:
 	game.board.erase(Vector2i.RIGHT)
 	game.place(magnet, Vector2i.ZERO)
 	game.items.append({"kind": "convert", "id": "dynamite"})
-	_check(game.apply_item(0, Vector2i.RIGHT) and game.hand.has(magnet) and game.board.is_empty(), "A blasted magnet returns to the hand")
+	_check(game.apply_item(0, [Vector2i.RIGHT]) and game.hand.has(magnet) and game.board.is_empty(), "A blasted magnet returns to the hand")
 	game.hand.erase(magnet)
 	game.board[Vector2i.ZERO] = magnet
 	while game.hand.size() < Rules.MAX_HAND_LIMIT:
 		game.hand.append(game.deck.draw_pile.pop_back())
 	game.items.append({"kind": "convert", "id": "dynamite"})
-	_check(game.apply_item(0, Vector2i.RIGHT) and game.deck.discard_pile.has(magnet), "A full hand sends the magnet to the discard pile")
+	_check(game.apply_item(0, [Vector2i.RIGHT]) and game.deck.discard_pile.has(magnet), "A full hand sends the magnet to the discard pile")
 
 # 錨牌在下一關留在原座標，其餘的牌洗回抽牌堆；第一張牌可以放在起始格或錨牌旁，放下後起始格收起，撤銷時重新開放；
 # 之後只剩錨牌時起始格維持收起，新的一局清空盤面。

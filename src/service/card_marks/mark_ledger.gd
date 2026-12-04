@@ -4,20 +4,20 @@ const Seals = preload("res://src/configs/card_marks/seal_catalog.gd")
 
 # 記在牌上、從場上去除時兌現的數值，只在本關有效：
 # savings 為撲滿儲存的分數，releases 為已去除、等待下一次結算入帳的釋放，每筆為牌、印章與分數；
-# nuggets 為金礦累積的金錢，mined 為本次結算待確認的去除已兌現的金錢，撤銷時退回。
+# nuggets 為金礦累積的金錢，mined 為本次結算待確認的去除兌現的帳，每筆記下兌現前的累積 nuggets 與實付 paid，撤銷時退回。
 var savings: Dictionary = {}
 var releases: Array[Dictionary] = []
 var nuggets: Dictionary = {}
 var mined: Dictionary = {}
 
-# 牌離開場上：撲滿的儲存轉為釋放，回傳金礦兌現的金錢。
-func cash_out(card: RefCounted) -> int:
+# 牌離開場上：撲滿的儲存轉為釋放，回傳金礦兌現的金錢，為累積的金錢乘上 rate。
+func cash_out(card: RefCounted, rate := 1) -> int:
 	if savings.get(card, 0.0) > 0.0:
 		releases.append({"card": card, "seal": card.seal_with("saving"), "amount": savings[card]})
 	savings.erase(card)
-	var paid: int = nuggets.get(card, 0)
+	var paid: int = nuggets.get(card, 0) * rate
 	if paid > 0:
-		mined[card] = paid
+		mined[card] = {"nuggets": nuggets[card], "paid": paid}
 	nuggets.erase(card)
 	return paid
 
@@ -28,9 +28,10 @@ func restore(card: RefCounted) -> int:
 			savings[card] = release.amount
 			releases.erase(release)
 			break
-	var refund: int = mined.get(card, 0)
-	if refund > 0:
-		nuggets[card] = refund
+	var refund: int = 0
+	if mined.has(card):
+		nuggets[card] = mined[card].nuggets
+		refund = mined[card].paid
 	mined.erase(card)
 	return refund
 

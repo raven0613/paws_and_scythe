@@ -20,6 +20,7 @@ const BoxStyle = preload("res://src/scripts/ui/box_style.gd")
 const CardDrag = preload("res://src/scripts/hand_area/card_drag.gd")
 const CardActions = preload("res://src/scripts/gameplay/card_actions.gd")
 const PlayActions = preload("res://src/scripts/gameplay/play_actions.gd")
+const Openings = preload("res://src/scripts/gameplay/opening_presenter.gd")
 
 var game = Run.new()
 var _views: Dictionary = {}
@@ -35,7 +36,10 @@ var _coins := CoinFlight.new()
 var _drag := CardDrag.new()
 var _actions := CardActions.new()
 var _plays := PlayActions.new()
+var _openings := Openings.new()
 var _busy := false
+# 每關開始的發牌完成後播放貓牌的開局發動。
+var _opening := false
 # 放牌飛向格子期間可以選取下一張手牌。
 var _hand_open := false
 var _preview: Dictionary = {}
@@ -52,10 +56,10 @@ func _ready() -> void:
 	add_child(_card_animator)
 	_card_animator.setup(self)
 	add_child(_actions)
-	_actions.setup(game, _views, $hand_area, $convert_card_area, _card_animator, _economy)
+	_actions.setup(game, _views, $hand_area, $board, $convert_card_area, _card_animator, _economy, $cat_card_area)
 	_actions.started.connect(_begin_card_action)
 	_actions.finished.connect(_on_card_action_finished)
-	_actions.selection_changed.connect(_refresh)
+	_actions.mode_changed.connect(_on_selection_changed)
 	add_child(_plays)
 	_plays.setup(game, _views, $hand_area, $board, _card_animator, _economy, _actions)
 	_plays.started.connect(_begin_card_action)
@@ -71,9 +75,10 @@ func _ready() -> void:
 	_presenter.setup($settlement_score, $combo, $level_board, $cat_card_area, $board, self)
 	_presenter.completed.connect(_complete_settlement)
 	$hand_area.clear_preview()
-	$hand_area.selection_changed.connect(_on_hand_selection_changed)
+	$hand_area.selection_changed.connect(_on_selection_changed)
+	$board.selection_changed.connect(_on_selection_changed)
 	$board.placement_requested.connect(_place_selected_card)
-	$board.background_tapped.connect(_cancel_item_target)
+	$board.background_tapped.connect(_on_background_tapped)
 	add_child(_drag)
 	_drag.setup($board)
 	_drag.released.connect(_plays.drop)
@@ -89,6 +94,8 @@ func _ready() -> void:
 	$board.configure_view($gameplay_frame, camera_overlays)
 	$gameplay_hud.restart_requested.connect(_start_run)
 	$cat_card_area.order_changed.connect(_on_cat_order_changed)
+	$cat_card_area.sell_requested.connect(func(_id: String): _actions.clear_all())
+	$convert_card_area.sell_requested.connect(func(_index: int): _actions.clear_all())
 	add_child(_coins)
 	add_child(_economy)
 	_economy.setup(game, $level_reward, $shop, $cat_card_area, $convert_card_area, $resources_display, _coins, $level_board)
@@ -96,11 +103,16 @@ func _ready() -> void:
 	_economy.busy_changed.connect(_on_economy_busy)
 	_economy.next_level_requested.connect(_next_level)
 	add_child(_aftermath)
-	_aftermath.setup(game, _views, _card_animator, _economy, $board, $cat_card_area)
+	_aftermath.setup(game, _views, _card_animator, _economy, $board, $cat_card_area, $convert_card_area)
+	add_child(_openings)
+	_openings.setup(game, _views, $cat_card_area, _card_animator)
+	_aftermath.loadout_changed.connect(_refresh)
 	add_child(_items)
 	_items.setup(game, _economy, $shop, $convert_card_area)
+	_items.picked = _actions.picked_cards
 	_items.items_changed.connect(_on_items_changed)
-	_items.target_requested.connect(_enter_item_target)
+	_items.target_requested.connect(_actions.use_item)
+	_items.instant_use_started.connect(_actions.clear_all)
 	$convert_card_area.target_cancelled.connect(_cancel_item_target)
 	_items.hands_upgraded.connect(func(): _refresh(not _economy.shop_open))
 	_picker = TestPicker.instantiate()
@@ -147,7 +159,7 @@ func _start_test_run(selected_cats: Array, selected_items: Array) -> void:
 
 func _start_run(selected_cats: Array = [], selected_items: Array = [], mode: String = "human") -> void:
 	_busy = true
-	_clear_selection()
+	_actions.clear_all()
 	if DisplayServer.get_name() == "headless":
 		mode = "test"
 	_group_presenter.finish()
@@ -157,18 +169,20 @@ func _start_run(selected_cats: Array = [], selected_items: Array = [], mode: Str
 	$level_board.reset_score(game.score)
 	$gameplay_hud.hide_outcome()
 	$combo.clear_results()
+	_opening = true
 	_refresh_and_deal()
 	$board.reset_view()
 
 # 先清除選取再換關，新關卡的預放牌與手牌在刷新時建立畫面。
 func _next_level() -> void:
-	_clear_selection()
+	_actions.clear_all()
 	if game.advance():
 		_card_animator.clear_paths()
 		_busy = true
 		$level_board.reset_score(game.score)
 		$gameplay_hud.hide_outcome()
 		$combo.clear_results()
+		_opening = true
 		_refresh_and_deal()
 		$board.reset_view()
 
@@ -229,20 +243,13 @@ func _on_card_requested(view: Control) -> void:
 	elif _hand_open and game.hand.has(view.card):
 		$hand_area.select_card(view)
 
-# 按下轉換牌的使用時，恰好選取一張可以作用的手牌就直接作用在這張牌上；其餘情況進入選牌模式，
-# 再點同一張轉換牌、點盤面空白處或按取消鍵離開。
-func _enter_item_target(index: int) -> void:
-	var selected: Array = $hand_area.get_selected_cards()
-	_clear_selection()
-	_actions.targets.use_item(index)
-	if selected.size() == 1 and game.can_apply_item(index, selected[0]):
-		await _actions.request(_views[selected[0]])
-	else:
-		_update_input()
-
 func _cancel_item_target() -> void:
 	if _actions.targets.kind == &"item" and not _busy:
-		_clear_selection()
+		_actions.clear_all()
+
+func _on_background_tapped() -> void:
+	if not _busy:
+		_actions.tap_background()
 
 # 持有的道具改變時位置會移動，離開轉換牌的選牌模式。
 func _on_items_changed() -> void:
@@ -270,25 +277,20 @@ func _finish_card_action() -> void:
 	_refresh(true)
 	$board.reset_view()
 
-func _on_hand_selection_changed() -> void:
-	_actions.targets.clear()
+func _on_selection_changed() -> void:
 	if not _preview.is_empty():
 		_update_input()
 		_refresh_marks()
-
-func _clear_selection() -> void:
-	_actions.targets.clear()
-	$hand_area.clear_selection()
 
 # 待放格在一般出牌時放下選取的手牌，在炸藥包等作用於空格的轉換牌模式中作為目標。
 func _place_selected_card(cell: Vector2i) -> void:
 	if _busy:
 		return
-	if _actions.targets.picks_cell(game):
+	if _actions.picks_cell():
 		await _actions.request_cell(cell)
 		return
 	var selected: Array = $hand_area.get_selected_cards()
-	if selected.size() == 1 and not _actions.targets.is_active():
+	if selected.size() == 1 and $board.get_selected_cards().is_empty() and not _actions.targets.is_active():
 		await _plays.place(selected[0], cell)
 
 # 拖起手牌：清除選取與場上操作模式，由拖曳控制器接手。可以出牌且放得下，或描圖紙有牌可以描圖時拖起；
@@ -299,14 +301,14 @@ func _start_drag(card: Control, pointer: Vector2) -> void:
 		if game.can_play():
 			$resources_display.alert_board_full()
 		return
-	_clear_selection()
+	_actions.clear_all()
 	$hand_area.hold(card)
 	# 先收起手牌 Hover，讓卡牌回到原本的圖層與姿態，再交給拖曳控制器拉到飛行圖層。
 	$hand_area.set_selection_enabled(false)
 	_drag.begin(card, pointer)
 	_update_input()
 
-# 牌型回饋期間照常操作；結算時先讓回饋直接到位。
+# 結算與撤銷清除所有選取再執行，棄牌作用於選取的手牌，挖牌與交換見 card_actions.gd 的 operate。牌型回饋期間照常操作；結算時先讓回饋直接到位。
 func _on_action_requested(action_id: StringName) -> void:
 	if _busy or game.status != Run.Status.PLAYING:
 		return
@@ -315,13 +317,13 @@ func _on_action_requested(action_id: StringName) -> void:
 			if game.can_settle():
 				_busy = true
 				_group_presenter.finish()
-				_clear_selection()
+				_actions.clear_all()
 				_update_input()
 				_settlement_snapshot = _preview
 				_presenter.play(_settlement_snapshot, game.score)
 		&"discard":
 			var selected: Array = $hand_area.get_selected_cards()
-			if game.discard(selected):
+			if $board.get_selected_cards().is_empty() and game.discard(selected):
 				var outgoing: Array[Control] = []
 				for card in selected:
 					outgoing.append(_views[card])
@@ -329,19 +331,15 @@ func _on_action_requested(action_id: StringName) -> void:
 				$hand_area.close_gaps(game.hand)
 				await _card_animator.play_discard(outgoing)
 				$board.set_motion_paused(false)
-				_clear_selection()
+				_actions.clear_all()
 				_refresh_and_deal()
 				$board.reset_view()
 		&"undo":
-			await _plays.undo()
+			if not game.history.is_empty():
+				_actions.clear_all(false)
+				await _plays.undo()
 		&"remove", &"swap":
-			if (action_id == &"remove" and not game.can_dig()) or (action_id == &"swap" and not game.can_swap()):
-				return
-			var next_mode: StringName = &"" if _actions.targets.kind == action_id else action_id
-			_clear_selection()
-			_actions.targets.enter(next_mode)
-			_update_input()
-			_refresh_marks()
+			await _actions.operate(action_id)
 
 func _complete_settlement() -> void:
 	game.settle(_settlement_snapshot)
@@ -360,9 +358,12 @@ func _refresh_and_deal() -> void:
 		$resources_display.set_deck_count(game.last_draw[0].remaining + 1)
 		_dealer.play(game.last_draw, _views, $resources_display.deal_origin())
 
-# 發牌完成後恢復操作；過關進入過關獎勵，敗北與整場通關顯示結果。
+# 發牌完成後恢復操作，每關開始時接著播放貓牌的開局發動；過關進入過關獎勵，敗北與整場通關顯示結果。
 func _finish_deal() -> void:
 	_busy = false
+	if _opening:
+		_opening = false
+		_openings.play()
 	$resources_display.set_deck_count(game.deck.draw_pile.size())
 	_update_input()
 	if game.status == Run.Status.LEVEL_CLEARED:
@@ -389,21 +390,30 @@ func _update_input() -> void:
 		targets.clear()
 	$convert_card_area.set_active(targets.item_index)
 	var selected: Array = $hand_area.get_selected_cards()
+	var picked: Array = $board.get_selected_cards()
 	$board.set_camera_input_enabled(active)
 	$camera_controls.set_controls_enabled(active)
 	$hand_area.set_selection_enabled((active or _hand_open) and targets.hand_selectable(game))
-	var placing: bool = active and not targets.is_active() and selected.size() == 1 and game.can_play() and game.has_spot(selected[0])
+	# 恰好選取一張手牌、場上沒有選取時顯示待放格；炸藥包與貓跳台在選牌模式中以待放格選取目標。
+	var placing: bool = active and not targets.is_active() and selected.size() == 1 and picked.is_empty() \
+		and game.can_play() and game.has_spot(selected[0])
+	var picking: bool = active and _actions.picks_cell()
 	var held: RefCounted = _drag.card.card if dragging else (selected[0] if placing else null)
 	# 描圖紙落在幽靈上時描圖，幽靈所在格不顯示疊放的待放格。
 	var traces: Array[Vector2i] = []
 	var covers: Array[Vector2i] = []
+	var rings := 0
 	if held != null:
 		traces = game.trace_cells(held)
 		covers.assign(game.board.keys().filter(func(cell: Vector2i): return game.can_place(held, cell) and not traces.has(cell)))
-	$board.set_rings(0 if held == null else game.placement_rings(held))
+		rings = game.placement_rings(held)
+	elif picking:
+		covers = _actions.cell_covers()
+		rings = _actions.cell_rings()
+	$board.set_rings(rings)
 	$board.set_coverable(covers)
 	$board.set_traceable(traces)
-	$board.set_input_enabled(dragging or placing or (active and targets.picks_cell(game)), game.status == Run.Status.PLAYING)
+	$board.set_input_enabled(dragging or placing or picking, game.status == Run.Status.PLAYING)
 	_actions.refresh_views(active)
 	var actions := $action_buttons
 	actions.get_node("done").remaining_count = game.turns_left
@@ -411,9 +421,9 @@ func _update_input() -> void:
 	actions.get_node("swap").remaining_count = game.swaps_left()
 	actions.get_node("discard").remaining_count = game.discards_left
 	actions.get_node("done").disabled = not active or not game.can_settle()
-	actions.get_node("remove").disabled = not active or not game.can_dig()
-	actions.get_node("swap").disabled = not active or not game.can_swap()
-	actions.get_node("discard").disabled = not active or not game.can_discard(selected)
+	actions.get_node("remove").disabled = not active or not _actions.operation_ready(&"remove")
+	actions.get_node("swap").disabled = not active or not _actions.operation_ready(&"swap")
+	actions.get_node("discard").disabled = not active or not picked.is_empty() or not game.can_discard(selected)
 	actions.get_node("undo").disabled = not active or game.history.is_empty()
 	for action in [&"swap", &"remove"]:
 		actions.get_node(NodePath(action)).modulate = UI.ACTIVE_MODE_COLOR if targets.kind == action else Color.WHITE
@@ -431,15 +441,15 @@ func _refresh_marks() -> void:
 				if not marks.has(cell):
 					marks[cell] = []
 				marks[cell].append(UI.GROUP_COLORS[group.kind])
-	# 飛行中的牌由動作接手標示，落定後再刷新。
+	# 選取的場上牌亮起；飛行中的牌由動作接手標示，落定後再刷新。
 	for cell in game.board:
 		var view: Control = _views[game.board[cell]]
 		if not _card_animator.moving(view):
-			view.set_marks(marks.get(cell, []), _actions.targets.swap_first == cell)
+			view.set_marks(marks.get(cell, []), $board.is_selected(view))
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not _busy:
-		_clear_selection()
+		_actions.clear_all()
 		get_viewport().set_input_as_handled()
 
 func _begin_group_feedback() -> void:

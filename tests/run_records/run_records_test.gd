@@ -146,14 +146,14 @@ func _test_conversions() -> void:
 	game.start(Rules.TEST_SEED, [], "test", [{"kind": "convert", "id": "scratch"}, {"kind": "convert", "id": "recycle"}])
 	Empty.clear(game)
 	var shredded: RefCounted = game.hand[0]
-	game.apply_item(0, shredded)
+	game.apply_item(0, [shredded])
 	game.place(game.hand[0], Vector2i.ZERO)
 	var recycled: RefCounted = game.board[Vector2i.ZERO]
-	game.apply_item(0, recycled)
+	game.apply_item(0, [recycled])
 	var doc: Dictionary = log.document()
 	var uses: Array = doc.events.filter(func(event): return event.kind == "use_item")
-	_check(uses[0].detail.target == shredded.id and uses[0].detail.draws.size() == 1, "Scratch records its target and the replacement draw")
-	_check(uses[1].detail.target == recycled.id and uses[1].detail.draws.is_empty(), "Recycle records its target without a draw")
+	_check(uses[0].detail.targets == [shredded.id] and uses[0].detail.draws.size() == 1, "Scratch records its targets and the replacement draw")
+	_check(uses[1].detail.targets == [recycled.id] and uses[1].detail.draws.is_empty(), "Recycle records its targets without a draw")
 	var final := _state_at(doc)
 	var ids: Array = final.deck.map(func(card): return card.id)
 	_check(final.deck.size() == Rules.DECK_SIZE - 2 and not ids.has(shredded.id) and not ids.has(recycled.id), "Replay removes deleted cards from the deck")

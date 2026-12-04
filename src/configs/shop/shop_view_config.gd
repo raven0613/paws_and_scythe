@@ -5,7 +5,9 @@ extends RefCounted
 const LAYER = 90
 const FRONT_LAYER = 105
 const SECTION_TITLES = ["貓牌", "轉換牌／任務單／貓點心", "卡包", "抽卡機", "預放位置"]
+# 貓牌按鈕常駐價格：可購買時為 BUY_TEXT，持有已滿時為 FULL_PRICE_TEXT；道具的購買按鈕在轉換牌區已滿時為 FULL_TEXT。
 const BUY_TEXT = "$%d 購買"
+const FULL_PRICE_TEXT = "$%d 已達上限"
 const PRICE_TEXT = "$%d"
 const KEEP_TEXT = "購買"
 const USE_TEXT = "購買並使用"

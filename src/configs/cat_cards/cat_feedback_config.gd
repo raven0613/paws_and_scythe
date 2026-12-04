@@ -14,7 +14,30 @@ const CURRENT_AMOUNT_TEXT = "目前為 +%s"
 const CURRENT_MULTIPLIER_TEXT = "目前為 x%s"
 const CURRENT_AMOUNT_MEASURES = ["settlements", "discards_used", "discards_left",
 	"deletions", "copied_deletions", "missing_cards", "steady_digs", "razed_score", "copied_razed_score",
-	"clean_levels", "copied_clean_levels"]
+	"clean_levels", "copied_clean_levels", "cleared_levels", "kinds_reached", "copied_kinds_reached",
+	"double_takes", "copied_double_takes", "treats_eaten", "copied_treats_eaten", "treat_kinds", "copied_treat_kinds",
+	"turns_after", "recorded_score", "savings"]
+# 有次數的貓牌依 charge_use 在說明最後列出 CHARGE_TEXTS，每次結算後扣次數時標籤顯示 CHARGE_BADGES；
+# 次數用完而變回原樣的 Copy Cat 顯示 REVERT_BADGE。
+const CHARGE_TEXTS = {"settlement": "剩餘 %d 條命", "bag": "剩餘耐久 %d"}
+const CHARGE_BADGES = {"settlement": "剩 %d 命", "bag": "耐久 %d"}
+const REVERT_BADGE = "變回原樣"
+# 懸賞貓在說明最後列出本關的牌型，挖寶貓列出待兌現的錢袋；挖牌得到錢袋時標籤顯示 BAG_BADGE，貓牌給錢時顯示 INCOME_BADGE。
+const BOUNTY_TEXT = "本關：%s"
+const BAGS_TEXT = "待兌現錢袋 %d 個"
+const BAG_BADGE = "錢袋 +1"
+const INCOME_BADGE = "+$%d"
+# 鍍金貓在說明最後列出本關的材質，廚師貓列出本關目前得分最多的牌型。
+const GILD_TEXT = "本關：%s"
+const FAVORITE_TEXT = "目前最多：%s"
+# 每關開始時發動的貓牌依發動種類顯示 OPENING_BADGES；違建貓收費時顯示 FEE_BADGE，拆除時顯示 DEMOLISH_BADGE；
+# 過關時鍍金貓顯示 GILD_BADGE，廚師貓產生點心時顯示 TREAT_BADGE，直接吃掉時顯示 EATEN_BADGE。
+const OPENING_BADGES = {"placed": "印章牌 +1", "blocked": "被擋住了", "crafted": "材質牌 +1", "drawn": "先抽 %d 張"}
+const FEE_BADGE = "-$%d"
+const DEMOLISH_BADGE = "拆除 %d 張"
+const GILD_BADGE = "鍍上%s"
+const TREAT_BADGE = "%s +1"
+const EATEN_BADGE = "吃掉%s"
 # 變身中的 Copy Cat 在對象的名稱後方接上 FORM_NAME_TEXT。
 const FORM_NAME_TEXT = "%s（%s）"
 # 維持原樣的 Copy Cat 在說明最後列出依目前順序下一關的形態：與上一關變成的貓牌相同時為 SAME_FORM_TEXT，

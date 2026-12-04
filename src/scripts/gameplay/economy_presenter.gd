@@ -122,6 +122,10 @@ func collect(source: Vector2, amount: int) -> void:
 	_incoming += amount
 	_coins.launch(source, _money.money_target(), amount, _land.bind(amount))
 
+# 金幣從 source 飛到 target，金錢維持原值；每枚抵達時呼叫 landed(index, count)。
+func toss(source: Vector2, target: Vector2, amount: int, landed: Callable) -> void:
+	_coins.launch(source, target, amount, landed)
+
 # 金幣從牌的中心飛向金錢，amount 為 0 時不播放。
 func collect_from(card: Control, amount: int) -> void:
 	if amount > 0:

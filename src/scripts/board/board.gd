@@ -4,6 +4,7 @@ extends Control
 signal placement_requested(cell: Vector2i)
 # 點按盤面上沒有卡牌與待放格的位置。
 signal background_tapped
+signal selection_changed
 
 const Config = preload("res://src/configs/board/board_config.gd")
 const Rules = preload("res://src/service/board/board_rules.gd")
@@ -12,6 +13,7 @@ const PlacementScene = preload("res://src/scenes/card_placement/card_placement.t
 const Camera = preload("res://src/scripts/board/board_camera.gd")
 const ViewArea = preload("res://src/scripts/board/board_view_area.gd")
 const HoverAnimator = preload("res://src/scripts/board/board_hover_animator.gd")
+const Selection = preload("res://src/scripts/board/board_selection.gd")
 var _cards: Dictionary = {}
 var _placements: Dictionary = {}
 var _input_enabled := false
@@ -22,6 +24,7 @@ var _focused: Array[Control] = []
 var _home: Dictionary = {}
 var _view_area: RefCounted
 var _hover: Node
+var _selection: Node
 var _drop_target: Variant = null
 # 待放格的範圍：0 為上下左右相鄰的空格，選取或拖曳空降牌時改為場上的牌外圍幾圈。
 var _rings := 0
@@ -40,6 +43,8 @@ func _ready() -> void:
 		_hover = HoverAnimator.new()
 		_hover.setup(self)
 		add_child(_hover)
+		_selection = Selection.new()
+		add_child(_selection)
 	_refresh_placements()
 
 func get_occupied_cells() -> Array[Vector2i]:
@@ -90,6 +95,7 @@ func prepare_return(card: Control, cell: Vector2i) -> void:
 
 func show_cards(cards: Dictionary) -> void:
 	reset_focus()
+	_selection.keep(cards.values())
 	var previous_cells := get_occupied_cells()
 	_cards = cards
 	for cell in _cards:
@@ -104,6 +110,23 @@ func show_cards(cards: Dictionary) -> void:
 	current_cells.sort()
 	if previous_cells != current_cells:
 		_refresh_placements()
+
+# 場上的牌依點選順序的選取，與手牌的選取各自獨立。
+func get_selected_cards() -> Array:
+	return _selection.cards()
+
+func is_selected(view: Control) -> bool:
+	return _selection.has(view)
+
+func select_card(view: Control) -> void:
+	_selection.toggle(view)
+	selection_changed.emit()
+
+# animated 為假時選取的牌立即回到原尺寸，供接著播放的卡牌動作使用。
+func clear_selection(animated := true) -> void:
+	if not _selection.cards().is_empty():
+		_selection.clear(animated)
+		selection_changed.emit()
 
 func set_input_enabled(enabled: bool, show_initial: bool = true) -> void:
 	_input_enabled = enabled
@@ -276,16 +299,17 @@ func focus_group(cells: Array) -> void:
 		var factor := Config.GROUP_HOVER_SCALE if active else 1.0
 		var base: Vector2 = _home[card]
 		var target := center + (base + card.pivot_offset - center) * factor - card.pivot_offset if active else base
-		card.z_index = 1 if active else 0
+		card.z_index = maxi(1 if active else 0, _selection.rest_layer(card))
 		_focus_tween.tween_property(card, "position", target, Config.GROUP_HOVER_DURATION)
-		_focus_tween.tween_property(card, "scale", Vector2.ONE * factor, Config.GROUP_HOVER_DURATION)
+		_focus_tween.tween_property(card, "scale", Vector2.ONE * factor * _selection.rest_scale(card), Config.GROUP_HOVER_DURATION)
 
+# 牌型聚焦結束時回到格位，選取中的牌維持選取的尺寸與圖層。
 func reset_focus() -> void:
 	if _focus_tween:
 		_focus_tween.kill()
 	for card in _focused:
 		card.position = _home[card]
-		card.scale = Vector2.ONE
-		card.z_index = 0
+		card.scale = Vector2.ONE * _selection.rest_scale(card)
+		card.z_index = _selection.rest_layer(card)
 	_focused.clear()
 	_home.clear()

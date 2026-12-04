@@ -177,7 +177,7 @@ func _fill_cats(game: RefCounted) -> void:
 		if id.is_empty():
 			_cat_box.slots[index].show_sold()
 		else:
-			_cat_box.slots[index].show_offer(id, game.cat_state(), Market.price(id))
+			_cat_box.slots[index].show_offer(id, game.cat_state())
 
 # 沒有抽中品項的格子只顯示空卡位。
 func _fill_items(game: RefCounted) -> void:

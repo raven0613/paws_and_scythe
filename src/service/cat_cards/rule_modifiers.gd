@@ -30,12 +30,39 @@ static func extended_min(ids: Array, forms: Dictionary = {}) -> int:
 		minimum = maxi(minimum, Forms.definition(id, forms).get("rules", {}).get("extended_min", minimum))
 	return minimum
 
-# 容量修正逐張相加，Copy Cat 變成緊湊貓時再減一次。
+# 數量規則以標準值加上各張的修正：容量依 capacity_delta，每關結算次數依 settlement_delta 且最少一次，
+# 手牌上限依 hand_delta 且不超過 MAX_HAND_LIMIT，每關棄牌次數依 discard_delta，每次結算的交換與挖牌額度依 swap_delta 與 dig_delta。
+# Copy Cat 變成這些貓牌時再修正一次，例如變成緊湊貓時容量再減一次。
 static func board_limit(ids: Array, forms: Dictionary = {}) -> int:
-	var limit: int = Rules.BOARD_LIMIT
+	return Rules.BOARD_LIMIT + _sum(ids, forms, "capacity_delta")
+
+static func settlement_limit(ids: Array, forms: Dictionary = {}) -> int:
+	return maxi(1, Rules.SETTLEMENTS + _sum(ids, forms, "settlement_delta"))
+
+static func hand_limit(ids: Array, forms: Dictionary = {}) -> int:
+	return mini(Rules.MAX_HAND_LIMIT, Rules.HAND_LIMIT + _sum(ids, forms, "hand_delta"))
+
+static func discard_limit(ids: Array, forms: Dictionary = {}) -> int:
+	return Rules.DISCARDS + _sum(ids, forms, "discard_delta")
+
+static func swap_limit(ids: Array, forms: Dictionary = {}) -> int:
+	return Rules.SWAPS + _sum(ids, forms, "swap_delta")
+
+static func dig_limit(ids: Array, forms: Dictionary = {}) -> int:
+	return Rules.DIGS + _sum(ids, forms, "dig_delta")
+
+static func _sum(ids: Array, forms: Dictionary, key: String) -> int:
+	var total := 0
 	for id in ids:
-		limit += Forms.definition(id, forms).get("rules", {}).get("capacity_delta", 0)
-	return limit
+		total += Forms.definition(id, forms).get("rules", {}).get(key, 0)
+	return total
+
+# 金礦兌現的倍率依各張的 mine_rate 相乘；Copy Cat 變成礦工貓時再乘一次。
+static func mine_rate(ids: Array, forms: Dictionary = {}) -> int:
+	var rate := 1
+	for id in ids:
+		rate *= Forms.definition(id, forms).get("rules", {}).get("mine_rate", 1)
+	return rate
 
 # 只修改規則、沒有數值的貓牌，例如淘汰貓的 first_dig_deletes。
 static func has_rule(ids: Array, forms: Dictionary, key: String) -> bool:

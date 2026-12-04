@@ -84,15 +84,14 @@ func _test_operations() -> void:
 
 func _test_limits() -> void:
 	var game = Run.new()
-	game.hand_limit = Config.MAX_HAND_LIMIT
 	game.start(Config.TEST_SEED)
 	Empty.clear(game)
+	game.hand.append_array(game.deck.draw(Config.MAX_HAND_LIMIT - game.hand.size()))
 	for i in Config.MAX_PLAYS:
 		game.place(game.hand[0], Vector2i(i, 0))
 	_check(not game.place(game.hand[0], Vector2i(Config.MAX_PLAYS, 0)), "Play quota enforced with remaining hand cards")
 	_check(game.discard([game.hand[0]]), "Discard remains available at play limit")
 	_check_unique(game)
-	game.hand_limit = Config.HAND_LIMIT
 	game.start(Config.TEST_SEED)
 	Empty.clear(game)
 	game.place(game.hand[0], Vector2i.ZERO)
@@ -135,7 +134,7 @@ func _test_levels() -> void:
 		if level < Config.LEVEL_TARGETS.size():
 			_check(game.status == Run.Status.LEVEL_CLEARED, "Pass takes priority over exhausted turns")
 			_check(game.advance(), "Continue to next level")
-			_check(game.score == 0 and game.board.keys() == Array(game.presets) and game.hand.size() == Config.HAND_LIMIT, "New level resets the board to its presets")
+			_check(game.score == 0 and game.board.values() == game.presets and game.hand.size() == Config.HAND_LIMIT, "New level resets the board to its presets")
 			_check_unique(game)
 			Empty.clear(game)
 		else:

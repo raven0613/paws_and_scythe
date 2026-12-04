@@ -49,13 +49,13 @@ func _test_double_seal_effects() -> void:
 	Empty.clear(game)
 	var card: Card = game.hand[0]
 	card.set_material("double")
-	game.apply_item(0, card)
+	game.apply_item(0, [card])
 	game.ledger.savings[card] = 10.0
-	game.apply_item(0, card)
+	game.apply_item(0, [card])
 	_check(card.seals == ["piggy", "train"] and game.ledger.savings.has(card), "Adding a second seal keeps the savings")
 	card.unseal("train")
 	card.set_material("")
-	game.apply_item(0, card)
+	game.apply_item(0, [card])
 	_check(card.seals == ["train"] and not game.ledger.savings.has(card), "Replacing the piggy clears its savings")
 
 # 描圖紙打到場上的牌上，複製點數與花色後回到手上；出牌張數與結算資格維持原狀，出牌額度用完時同樣可以描圖；撤銷時恢復。
